@@ -1,144 +1,83 @@
-1. Upload Block Media Asset (Images / Documents for Dynamic Pages)
-Endpoint: POST /api/v1/media/upload
-Auth: Contributor / User (Bearer <accessToken>)
-Request Payload (multipart/form-data):
-file: Binary file (image/jpeg, image/png, image/webp, image/gif <= 10 MB; or application/pdf, text/plain, application/msword, application/vnd.openxmlformats-officedocument.wordprocessingml.document <= 20 MB)
-Response (201 Created):
-json
+1. POST /api/v1/pdfs – Document Submission
+
+Please update the existing API to accept the edited document content along with the original uploaded file.
+
+Multipart form-data:
+
+title
+
+description
+
+categoryId
+
+file (original uploaded file)
+
+editedContentHtml (formatted HTML content)
+
+The backend should save both the original file and edited HTML content separately without overwriting the original file.
+
+2. PATCH /api/v1/pdfs/:id/content – Save Edited Content
+
+We need an API to save changes when users edit an existing document.
+
+JSON payload:
+
 {
-  "success": true,
-  "message": "Media uploaded successfully.",
-  "data": {
-    "id": "674a1f2c9b8d4a0012a10001",
-    "url": "https://devapi.merasaath.com/api/v1/media/674a1f2c9b8d4a0012a10001/file",
-    "fileName": "solar_diagram.png",
-    "mimeType": "image/png",
-    "fileSize": 248190
-  }
+  "editedContentHtml": "<h1>Updated Heading</h1><p>Updated document content</p>"
 }
-2. Create Dynamic Content Page
-Endpoint: POST /api/v1/content-pages
-Auth: Contributor / User (Bearer <accessToken>) — server forces status: "pending" and derives contributorId from JWT
-Request Payload (application/json):
-json
+
+Requirements:
+
+Save updated HTML content in the database.
+
+Validate document ownership.
+
+Apply appropriate document status restrictions.
+
+Preserve the original uploaded file.
+
+Return the updated document details.
+
+3. GET /api/v1/pdfs/:id – Fetch Document Details
+
+Please ensure the response includes:
+
+Original document information.
+
+Original file details.
+
+editedContentHtml.
+
+Document status.
+
+Contributor information.
+
+The mobile application needs this field to reopen the editor and display the previously saved formatting.
+
+4. GET /api/v1/admin/pdfs/:id – Admin Document Review
+
+Please ensure the admin document details API also returns editedContentHtml.
+
+Admin should see the final edited version submitted by the contributor, not just the original uploaded file.
+
+5. POST /api/v1/pdfs/:id/resubmit – Rejected Document Resubmission (New API)
+
+When a document is rejected, the contributor should be able to edit it and submit it again.
+
+Payload:
+
 {
-  "pageName": "Solar Irrigation Field Guide",
-  "title": "2026 Community Solar Pump Setup",
-  "description": "Step-by-step installation guide with manual and video.",
-  "categoryId": "a8cad5ac-49c2-4670-87f6-a78bb4960bc5",
-  "templateId": "multimedia_page",
-  "creationMethod": "mixed",
-  "metadata": {
-    "authorNote": "Field-tested in Q2 2026",
-    "estimatedReadMinutes": 4,
-    "externalReferenceUrl": "https://merasaath.com/guide",
-    "documentFormat": "DOCX",
-    "youtubeVideoId": "dQw4w9WgXcQ"
-  },
-  "blocks": [
-    { "id": "b1", "type": "heading", "level": 1, "text": "Overview" },
-    { "id": "b2", "type": "formatted_text", "body": "## Key Steps\nCheck **wiring** and *voltage*.\n- Item 1\n1. Step 1" },
-    { "id": "b3", "type": "list", "style": "bullet", "items": ["Panel check", "Pump test"] },
-    { "id": "b4", "type": "image", "uri": "https://devapi.merasaath.com/api/v1/media/1/file", "caption": "Wiring layout" },
-    { "id": "b5", "type": "document", "documentId": "doc1", "uri": "https://devapi.merasaath.com/api/v1/media/2/file", "fileName": "manual.docx", "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "fileSize": 18420 },
-    { "id": "b6", "type": "youtube_video", "youtubeUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "videoId": "dQw4w9WgXcQ", "caption": "Demo" }
-  ]
+  "editedContentHtml": "<h1>Revised Document</h1><p>Updated content</p>"
 }
-Response (201 Created):
-json
-{
-  "success": true,
-  "message": "Content page submitted successfully for review.",
-  "data": {
-    "id": "674a20109b8d4a0012a10010",
-    "pageName": "Solar Irrigation Field Guide",
-    "title": "2026 Community Solar Pump Setup",
-    "description": "Step-by-step installation guide with manual and video.",
-    "categoryId": "a8cad5ac-49c2-4670-87f6-a78bb4960bc5",
-    "category": { "id": "a8cad5ac-49c2-4670-87f6-a78bb4960bc5", "name": "Energy", "slug": "energy" },
-    "templateId": "multimedia_page",
-    "creationMethod": "mixed",
-    "blocks": [ "..." ],
-    "metadata": { "estimatedReadMinutes": 4, "documentFormat": "DOCX", "youtubeVideoId": "dQw4w9WgXcQ" },
-    "status": "pending",
-    "contributorId": { "id": "u1", "fullName": "Jane Doe", "email": "jane@example.com" },
-    "views": 0,
-    "createdAt": "2026-11-28T11:55:00.000Z",
-    "updatedAt": "2026-11-28T11:55:00.000Z"
-  }
-}
-3. List Published Content Pages (Public / Guest / Users)
-Endpoint: GET /api/v1/content-pages?page=1&limit=20&categoryId=&search=
-Auth: Public (approved / published items only)
-Request Payload: Query params (page, limit, categoryId, search)
-Response (200 OK):
-json
-{
-  "success": true,
-  "message": "Success",
-  "data": {
-    "items": [
-      {
-        "id": "674a20109b8d4a0012a10010",
-        "pageName": "Solar Irrigation Field Guide",
-        "title": "2026 Community Solar Pump Setup",
-        "description": "Step-by-step installation guide with manual and video.",
-        "category": { "id": "a8cad5ac-49c2-4670-87f6-a78bb4960bc5", "name": "Energy", "slug": "energy" },
-        "templateId": "multimedia_page",
-        "metadata": { "estimatedReadMinutes": 4 },
-        "status": "published",
-        "contributorId": { "id": "u1", "fullName": "Jane Doe" },
-        "views": 12,
-        "publishedAt": "2026-11-28T12:10:00.000Z",
-        "createdAt": "2026-11-28T11:55:00.000Z"
-      }
-    ],
-    "meta": {
-      "currentPage": 1,
-      "totalPages": 1,
-      "totalItems": 1,
-      "limit": 20,
-      "hasNextPage": false,
-      "hasPrevPage": false
-    }
-  }
-}
-4. List My Submitted Content Pages
-Endpoint: GET /api/v1/content-pages/my-submissions?page=1&limit=20&status=
-Auth: Contributor / User (Bearer <accessToken>) — filtered strictly by req.user.id
-Request Payload: Query params (page, limit, status: pending | approved | published | rejected)
-Response (200 OK): Same paginated { items, meta } envelope as #3 (including status and rejectionReason).
-5. Get Content Page by ID
-Endpoint: GET /api/v1/content-pages/:id
-Auth: Optional (published/approved public; pending/rejected only accessible to owner or admin, else 404)
-Request Payload: Path param id
-Response (200 OK): Same single-item { success, message, data } object with full blocks[] and metadata as #2.
-6. Admin / Content Approver Moderation Queue & Preview
-Endpoints:
-GET /api/v1/admin/content-pages?page=1&limit=10&status=pending&categoryId=&search=
-GET /api/v1/admin/content-pages/:id
-Auth: Admin / Content Approver (Bearer <accessToken>, role === 'admin')
-Request Payload: Query params (page, limit, status, categoryId, search) or Path param id
-Response (200 OK): Paginated { items, meta } for queue listing; single full data object (with blocks[] & metadata) for :id.
-7. Admin / Content Approver Approve or Reject Content Page
-Endpoint: PATCH /api/v1/admin/content-pages/:id/review
-Auth: Admin / Content Approver (Bearer <accessToken>, role === 'admin')
-Request Payload (application/json):
-json
-// Approve
-{ "status": "approved" }
-// OR Reject
-{ "status": "rejected", "rejectionReason": "Missing citation sources in section 2." }
-Response (200 OK):
-json
-{
-  "success": true,
-  "message": "Content page approved and published successfully.",
-  "data": {
-    "id": "674a20109b8d4a0012a10010",
-    "pageName": "Solar Irrigation Field Guide",
-    "status": "approved",
-    "rejectionReason": null,
-    "publishedAt": "2026-11-28T12:10:00.000Z"
-  }
-}
+
+Requirements:
+
+Validate document ownership.
+
+Allow resubmission only for rejected documents.
+
+Save the updated editedContentHtml.
+
+Change document status from rejected to pending.
+
+Return the updated document details.
