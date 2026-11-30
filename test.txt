@@ -1,1 +1,7 @@
-Edited document submissions are returning HTTP 500 from POST /api/v1/pdfs. The mobile app sends multipart fields title, description, categoryId, file (original upload), and editedContentHtml (formatted HTML). Please check the server logs for the request ID shown in the app, then inspect the PDF create handler, multipart parsing, category validation, and edited-HTML persistence. The original file should be stored separately from the edited HTML. Please return a useful error code/message for client errors instead of a generic 500.
+The mobile app still receives HTTP 422 when submitting an edited document: “file is required.” The request is sent to POST /api/v1/pdfs as multipart/form-data with fields title, description, categoryId, and editedContentHtml. The uploaded document is appended under the exact multipart field name file.
+
+Please check the deployed route is mounted at /api/v1/pdfs and uses upload.single('file') before the controller. Confirm the multipart parser receives the file in req.file (not only in req.body) and that any validation middleware doesn’t reject it before Multer runs. Please also check the server logs for the request ID and share which validation layer returned the 422.
+
+The backend source has been updated with a /api/v1/pdfs alias and a regression test, but the live API may not yet be running that version.
+
+5:42
