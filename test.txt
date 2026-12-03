@@ -1,1 +1,376 @@
-http://localhost:3465/user/getOrganizationDetails?userId=9&organisationId=93c15894-e695-4a82-96bf-de2ec4489e5a&applicationId=378aa581-a710-4523-ba66-c98003004c96&userType=Customer&userTypeId=e9b2f3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c&clientId=T-001&regionId=TES-001&storeId=AUS-001
+Auth, Content Writer Registration & Terms Gate
+POST /api/v1/auth/register (Extended — Public)
+Supports optional phoneNumber for 'user', mandatory phoneNumber (>= 7 chars) + agreeToTerms: true for 'content_writer'.
+json
+// Request Body
+{
+  "fullName": "Asha Sharma",
+  "email": "asha@example.com",
+  "phoneNumber": "+919876543210",
+  "role": "content_writer",
+  "password": "Password@123",
+  "confirmPassword": "Password@123",
+  "agreeToTerms": true
+}
+// Response (201)
+{
+  "success": true,
+  "message": "Registration successful! A 6-digit verification code has been dispatched to your email.",
+  "data": {
+    "id": "665f...",
+    "fullName": "Asha Sharma",
+    "email": "asha@example.com",
+    "phoneNumber": "+919876543210",
+    "avatarUrl": null,
+    "role": "content_writer",
+    "termsAccepted": true,
+    "termsAcceptedAt": "2026-12-03T10:00:00.000Z",
+    "permissions": [],
+    "isEmailVerified": false,
+    "accountStatus": "active",
+    "createdAt": "2026-12-03T10:00:00.000Z"
+  }
+}
+POST /api/v1/auth/accept-terms (New — Auth required, alias: POST /api/v1/users/me/accept-terms)
+Unlocks submissions/edits for content_writer accounts (termsAccepted: true).
+json
+// Request Body: {} (empty)
+// Response (200)
+{
+  "success": true,
+  "message": "Terms and Conditions accepted.",
+  "data": {
+    "id": "665f...",
+    "fullName": "Asha Sharma",
+    "email": "asha@example.com",
+    "phoneNumber": "+919876543210",
+    "avatarUrl": null,
+    "role": "content_writer",
+    "termsAccepted": true,
+    "termsAcceptedAt": "2026-12-03T10:05:00.000Z",
+    "permissions": [],
+    "isEmailVerified": true,
+    "accountStatus": "active",
+    "createdAt": "2026-12-03T10:00:00.000Z"
+  }
+}
+
+Existing POST /auth/login, POST /auth/verify-email, GET /auth/me, and GET /users/me return these same extended termsAccepted, termsAcceptedAt, and permissions fields inside user / data.
+
+2. First Welcome Screen Config (New)
+GET /api/v1/app-config/welcome (Public)
+json
+// Response (200)
+{
+  "success": true,
+  "message": "Welcome screen configuration retrieved successfully.",
+  "data": {
+    "appName": "MeraSaath",
+    "tagline": "Centralized Content and Video Streaming Platform",
+    "noticeText": "Submitted content will be reviewed and approved by the administration before public release.",
+    "featuredVideo": {
+      "id": "665f...",
+      "title": "Welcome to Mera Saath",
+      "description": "Platform overview",
+      "youtubeUrl": "https://www.youtube.com/watch?v=...",
+      "youtubeVideoId": "dQw4w9WgXcQ",
+      "thumbnailUrl": "https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+      "duration": 180
+    },
+    "categoryCards": [
+      {
+        "categoryId": "665a...",
+        "slug": "education",
+        "title": "Education",
+        "subtitle": "Tutorials & guides",
+        "icon": "school-outline",
+        "order": 1
+      }
+    ],
+    "updatedAt": "2026-12-03T10:00:00.000Z"
+  }
+}
+GET /api/v1/admin/welcome-config & PUT /api/v1/admin/welcome-config (Admin only)
+json
+// PUT Request Body
+{
+  "tagline": "Centralized Content and Video Streaming Platform",
+  "noticeText": "Submitted content will be reviewed and approved by the administration before public release.",
+  "featuredVideoId": null,
+  "featuredVideoUrl": "https://www.youtube.com/watch?v=...",
+  "featuredVideoTitle": "Featured Intro",
+  "featuredVideoDescription": "Short intro description",
+  "categoryCards": [
+    { "categoryId": "665a...", "title": "Education", "subtitle": "Lessons", "icon": "school-outline", "order": 1 }
+  ]
+}
+// PUT Response (200): { "success": true, "message": "...", "data": { ...publicWelcomeConfig } }
+// GET Response (200): { "success": true, "message": "Admin welcome screen configuration retrieved.", "data": { "tagline", "noticeText", "featuredVideoId", "featuredVideoUrl", "featuredVideoTitle", "featuredVideoDescription", "categoryCards", "updatedAt", "preview": { ... } } }
+3. Private Groups (New)
+POST /api/v1/groups (Auth) & GET /api/v1/groups (Auth)
+json
+// POST Request Body
+{ "name": "Research Circle", "description": "Private team materials" }
+// POST Response (201)
+{
+  "success": true,
+  "message": "Private group created successfully.",
+  "data": {
+    "id": "6701...",
+    "name": "Research Circle",
+    "description": "Private team materials",
+    "ownerId": "665f...",
+    "ownerName": "Asha Sharma",
+    "isActive": true,
+    "memberCount": 1,
+    "myRole": "owner",
+    "createdAt": "2026-12-03T10:00:00.000Z",
+    "updatedAt": "2026-12-03T10:00:00.000Z"
+  }
+}
+// GET /api/v1/groups Response (200): { "success": true, "message": "Private groups retrieved successfully.", "data": [ ...GroupSummary ] }
+GET /api/v1/groups/:id (Auth — group member or admin)
+json
+// Response (200)
+{
+  "success": true,
+  "message": "Private group retrieved successfully.",
+  "data": {
+    "id": "6701...",
+    "name": "Research Circle",
+    "description": "Private team materials",
+    "ownerId": "665f...",
+    "isActive": true,
+    "memberCount": 2,
+    "myRole": "owner",
+    "members": [
+      {
+        "id": "6702...",
+        "groupId": "6701...",
+        "userId": "665f...",
+        "fullName": "Asha Sharma",
+        "email": "asha@example.com",
+        "userRole": "content_writer",
+        "role": "owner",
+        "joinedAt": "2026-12-03T10:00:00.000Z"
+      }
+    ]
+  }
+}
+POST /api/v1/groups/:id/members (Auth — group owner or admin)
+json
+// Request Body
+{ "userId": "665e..." }
+// Response (201)
+{
+  "success": true,
+  "message": "Member added to private group.",
+  "data": {
+    "id": "6703...",
+    "groupId": "6701...",
+    "userId": "665e...",
+    "fullName": "Ravi Verma",
+    "email": "ravi@example.com",
+    "userRole": "user",
+    "role": "member",
+    "joinedAt": "2026-12-03T10:15:00.000Z"
+  }
+}
+DELETE /api/v1/groups/:id/members/:userId (Auth — group owner, self, or admin)
+Response (200): { "success": true, "message": "Member removed from private group." }
+GET /api/v1/groups/:id/content (Auth — group member or admin)
+json
+// Response (200)
+{
+  "success": true,
+  "message": "Group content retrieved successfully.",
+  "data": {
+    "videos": [
+      { "id": "...", "type": "video", "title": "...", "youtubeVideoId": "...", "thumbnailUrl": "...", "language": "en", "status": "published", "visibility": "group", "groupId": "6701...", "contributorId": "...", "authorName": "...", "categoryName": "...", "views": 0, "createdAt": "..." }
+    ],
+    "documents": [
+      { "id": "...", "type": "document", "title": "...", "mimeType": "application/pdf", "fileSize": 102400, "language": "en", "iconUrl": null, "status": "published", "visibility": "group", "groupId": "6701...", "contributorId": "...", "authorName": "...", "categoryName": "...", "views": 0, "createdAt": "..." }
+    ],
+    "articles": [
+      { "id": "...", "type": "content_page", "pageName": "...", "title": "...", "language": "en", "iconUrl": null, "status": "published", "visibility": "group", "groupId": "6701...", "contributorId": "...", "authorName": "...", "categoryName": "...", "views": 0, "createdAt": "..." }
+    ]
+  }
+}
+Admin Group Endpoints (Admin only)
+GET /api/v1/admin/groups?search=&page=1&limit=20 → { "success": true, "message": "Admin groups retrieved successfully.", "data": { "items": [...GroupSummary], "meta": {...} } }
+GET /api/v1/admin/groups/:id → { "success": true, "data": { ...GroupDetailWithMembers } }
+PATCH /api/v1/admin/groups/:id/status → Body { "isActive": true | false } → { "success": true, "message": "Group status updated successfully.", "data": { ...GroupSummary } }
+POST /api/v1/admin/groups/:id/members & DELETE /api/v1/admin/groups/:id/members/:userId → same payload/response as user routes above.
+4. Taxonomy: Topics, Languages & Category Icon (New / Extended)
+Topics
+GET /api/v1/topics?categoryId= (Public) & GET /api/v1/admin/topics (Admin)
+POST /api/v1/admin/topics (Admin) & PATCH /api/v1/admin/topics/:id (Admin) & DELETE /api/v1/admin/topics/:id (Admin)
+json
+// POST / PATCH Body
+{ "name": "Machine Learning", "categoryId": "665a...", "description": "AI & ML", "isActive": true }
+// Response (201 / 200)
+{
+  "success": true,
+  "message": "...",
+  "data": {
+    "id": "...", "name": "Machine Learning", "slug": "machine-learning",
+    "categoryId": "665a...", "description": "AI & ML", "isActive": true,
+    "createdAt": "...", "updatedAt": "..."
+  }
+}
+Languages
+GET /api/v1/languages (Public) & GET /api/v1/admin/languages (Admin)
+POST /api/v1/admin/languages (Admin) & PATCH /api/v1/admin/languages/:id (Admin) & DELETE /api/v1/admin/languages/:id (Admin)
+json
+// POST / PATCH Body
+{ "name": "Hindi", "code": "hi", "nativeName": "हिन्दी", "isActive": true }
+// Response (201 / 200)
+{
+  "success": true,
+  "message": "...",
+  "data": {
+    "id": "...", "name": "Hindi", "code": "hi", "nativeName": "हिन्दी",
+    "isActive": true, "createdAt": "...", "updatedAt": "..."
+  }
+}
+Category Icon Extension
+POST /api/v1/admin/categories & PATCH /api/v1/admin/categories/:id (Admin, Extended): added optional "icon": "book-outline" field alongside name, description, imageUrl, isActive.
+5. Media Upload, Content Pages (Articles), Videos & Documents
+POST /api/v1/media/upload (New — Auth) & GET /api/v1/media/:filename (Public)
+Request: multipart/form-data with field file (max 15 MB)
+json
+// Response (201)
+{
+  "success": true,
+  "message": "Media uploaded successfully.",
+  "data": {
+    "id": "...",
+    "url": "/api/v1/media/media-1796...-icon.png",
+    "fileName": "media-1796...-icon.png",
+    "mimeType": "image/png",
+    "fileSize": 18420
+  }
+}
+Content Pages / Articles (/api/v1/content-pages — New)
+POST /api/v1/content-pages (Auth: user | contributor | content_writer, requireTermsAcceptedIfWriter)
+PATCH /api/v1/content-pages/:id (Owner before approval only; 403 after approved/published)
+GET /api/v1/content-pages?page=1&limit=20&categoryId=&search= (Public, excludes visibility='group')
+GET /api/v1/content-pages/my-submissions?page=1&limit=20&status= (Auth)
+GET /api/v1/content-pages/:id (optionalAuth, enforces group membership when visibility='group')
+json
+// POST / PATCH Request Body
+{
+  "pageName": "Wellness Article",
+  "title": "Daily Wellness Routine",
+  "description": "Short summary",
+  "templateId": "article",
+  "creationMethod": "type",
+  "contentHtml": "<h1>Routine</h1><p>Details...</p>",
+  "blocks": [],
+  "metadata": {},
+  "iconUrl": "/api/v1/media/icon.png",
+  "categoryId": "665a...",
+  "subCategoryId": "665b...",
+  "topicIds": ["topic1"],
+  "tags": ["tag1"],
+  "language": "en",
+  "visibility": "public",
+  "groupId": null
+}
+// POST Response (201)
+{
+  "success": true,
+  "message": "Article submitted successfully.",
+  "data": {
+    "id": "...", "_id": "...", "pageName": "Wellness Article", "title": "Daily Wellness Routine",
+    "description": "Short summary", "templateId": "article", "creationMethod": "type",
+    "contentHtml": "<h1>Routine</h1><p>Details...</p>", "blocks": [], "metadata": {},
+    "iconUrl": "/api/v1/media/icon.png", "categoryId": "665a...", "subCategoryId": "665b...",
+    "topics": [{ "id": "topic1", "name": "...", "slug": "..." }], "topicIds": ["topic1"],
+    "tags": [{ "id": "tag1", "name": "...", "slug": "..." }],
+    "language": "en", "visibility": "public", "groupId": null,
+    "status": "pending", "views": 0, "createdAt": "...", "updatedAt": "..."
+  }
+}
+Admin Content Pages (admin only):
+GET /api/v1/admin/content-pages?page=1&limit=12&status=&categoryId=&search= → { items, meta }
+GET /api/v1/admin/content-pages/metrics → { "total": 10, "pending": 3, "approved": 0, "published": 6, "rejected": 1 }
+GET /api/v1/admin/content-pages/:id
+PATCH /api/v1/admin/content-pages/:id/review → Body { "status": "approved" | "rejected", "rejectionReason": "Min 5 chars if rejected" } → { "success": true, "data": { ...ContentPage } }
+Videos (Extended + New Edit/Review Routes)
+POST /api/v1/videos (Extended) & PATCH /api/v1/videos/:id (New — owner before approval)
+json
+// POST / PATCH Request Body
+{
+  "title": "Intro Lecture",
+  "description": "Overview",
+  "youtubeUrl": "https://www.youtube.com/watch?v=...",
+  "categoryId": "665a...",
+  "subCategoryId": "665b...",
+  "topicIds": ["topic1"],
+  "tags": ["tag1"],
+  "language": "en",
+  "iconUrl": null,
+  "visibility": "group",
+  "groupId": "6701...",
+  "isKidsContent": false
+}
+// Response (201 / 200) includes:
+// id, _id, title, description, youtubeUrl, youtubeVideoId, thumbnailUrl, category, subCategory, tags,
+// language, iconUrl, visibility, groupId, isKidsContent, contributorId, status, rejectionReason, isFeatured, views
+PATCH /api/v1/admin/videos/:id/review (New — Admin): Body { "status": "approved" | "rejected", "rejectionReason?": "..." }
+Documents / PDFs (/api/v1/documents and /api/v1/pdfs aliases — Extended)
+POST /api/v1/documents (multipart/form-data, field file max 20 MB): extended form fields topicIds, language, iconUrl, visibility (public | group), groupId, editedContentHtml.
+PUT /api/v1/documents/:id/edit & PATCH /api/v1/documents/:id/content: { "editedContentHtml": "<p>...</p>", "changeNote?": "..." }
+PATCH /api/v1/admin/documents/:id/review (and /admin/pdfs/:id/review, New): { "status": "approved" | "rejected", "rejectionReason?": "..." }
+6. Dynamic Notification Types & Preferences (New / Extended)
+GET /api/v1/notifications/types (New — Auth): returns active configured notification types (id, key, label, description, statusCategory, color, defaultEnabled, isActive, sortOrder).
+GET /api/v1/notifications/preferences (Extended — Auth):
+json
+{
+  "success": true,
+  "message": "Notification preferences retrieved successfully.",
+  "data": {
+    "pushEnabled": true,
+    "videoPublished": true,
+    "documentPublished": true,
+    "documentRejected": true,
+    "categoryUpdates": true,
+    "typePreferences": {
+      "submission_pending": true,
+      "video_published": true,
+      "document_published": true,
+      "content_page_published": true,
+      "video_rejected": true,
+      "document_rejected": true,
+      "content_page_rejected": true,
+      "new_category_content": true,
+      "group_invite": true
+    },
+    "types": [
+      { "id": "...", "key": "submission_pending", "label": "Submission Pending Review", "statusCategory": "pending", "color": "#F59E0B", "defaultEnabled": true, "isActive": true, "sortOrder": 1 }
+    ]
+  }
+}
+PATCH /api/v1/notifications/preferences (Extended — Auth): accepts { "pushEnabled?", "videoPublished?", "documentPublished?", "documentRejected?", "categoryUpdates?", "typePreferences?": { "<key>": boolean }, "subscribedCategories?": string[] }.
+Admin Notification Types (New — Admin):
+GET /api/v1/admin/notification-types
+POST /api/v1/admin/notification-types → { "key", "label", "description?", "statusCategory?", "color?", "defaultEnabled?", "isActive?", "sortOrder?" }
+PATCH /api/v1/admin/notification-types/:id & DELETE /api/v1/admin/notification-types/:id
+7. Admin User, Role & Permission Management (New — Admin only)
+GET /api/v1/admin/users?page=1&limit=20&role=all&status=all&search= → { "success": true, "message": "Users retrieved successfully.", "data": { "items": [...UserProfile], "meta": {...} } }
+PATCH /api/v1/admin/users/:id/role:
+json
+// Request Body
+{ "role": "content_writer", "permissions": ["submit_video", "submit_document", "submit_article", "edit_before_approval"] }
+// Response (200): { "success": true, "message": "User role updated successfully.", "data": { ...UserProfile } }
+PATCH /api/v1/admin/users/:id/permissions:
+json
+// Request Body
+{ "permissions": ["submit_video", "submit_document", "submit_article", "edit_before_approval"] }
+// Response (200): { "success": true, "message": "User permissions updated successfully.", "data": { ...UserProfile } }
+PATCH /api/v1/admin/users/:id/status:
+json
+// Request Body
+{ "accountStatus": "active" } // or "suspended"
+// Response (200): { "success": true, "message": "User account marked as active.", "data": { ...UserProfile } }\
