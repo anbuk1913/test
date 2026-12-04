@@ -1,6 +1,703 @@
+### 1. Auth (`content_writer` Role & Optional Phone)
+
+**`POST /api/v1/auth/register`**
+```json
+// Payload
 {
-    "success": false,
-    "code": "DB_SCHEMA_OUTDATED",
-    "message": "The server database is not up to date. Please try again later.",
-    "requestId": "5dcec677-379d-4ae6-8fe8-09ac1d42ee38"
+  "fullName": "Asha Sharma",
+  "name": "Asha Sharma",
+  "email": "asha@example.com",
+  "password": "Password123!",
+  "confirmPassword": "Password123!",
+  "role": "content_writer",
+  "agreeToTerms": true,
+  "phoneNumber": "+919876543210"
 }
+```
+```json
+// Response (201)
+{
+  "success": true,
+  "message": "Registration successful! A 6-digit verification code has been dispatched to your email.",
+  "data": {
+    "id": "6701...",
+    "fullName": "Asha Sharma",
+    "email": "asha@example.com",
+    "phoneNumber": null,
+    "isPhoneVerified": false,
+    "phoneVerifiedAt": null,
+    "avatarUrl": null,
+    "role": "content_writer",
+    "termsAccepted": true,
+    "termsAcceptedAt": "2026-12-04T08:00:00.000Z",
+    "permissions": ["submit_video", "submit_document", "submit_article", "edit_before_approval"],
+    "isEmailVerified": false,
+    "accountStatus": "active",
+    "createdAt": "2026-12-04T08:00:00.000Z"
+  }
+}
+```
+
+**`POST /api/v1/auth/accept-terms`**
+```json
+// Payload
+{}
+```
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Terms and Conditions accepted.",
+  "data": { "id": "6701...", "role": "content_writer", "termsAccepted": true, "termsAcceptedAt": "2026-12-04T08:05:00.000Z" }
+}
+```
+
+
+---
+
+### 2. Admin Users & Writer Permissions
+
+**`GET /api/v1/admin/users?page=1&limit=20&role=all&status=all&search=`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Users retrieved successfully.",
+  "data": {
+    "items": [
+      {
+        "id": "6701...",
+        "fullName": "Asha Sharma",
+        "email": "asha@example.com",
+        "phoneNumber": null,
+        "isPhoneVerified": false,
+        "role": "content_writer",
+        "termsAccepted": true,
+        "permissions": ["submit_video", "submit_document", "submit_article", "edit_before_approval"],
+        "isEmailVerified": true,
+        "accountStatus": "active",
+        "createdAt": "2026-12-04T08:00:00.000Z"
+      }
+    ],
+    "meta": { "currentPage": 1, "totalPages": 1, "totalItems": 1, "limit": 20, "hasNextPage": false, "hasPrevPage": false }
+  }
+}
+```
+
+**`PATCH /api/v1/admin/users/:id/role`**
+```json
+// Payload
+{ "role": "content_writer", "permissions": ["submit_video", "submit_document", "submit_article", "edit_before_approval"] }
+```
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "User role updated successfully.",
+  "data": { "id": "6701...", "role": "content_writer", "permissions": ["submit_video", "submit_document", "submit_article", "edit_before_approval"] }
+}
+```
+
+**`PATCH /api/v1/admin/users/:id/permissions`**
+```json
+// Payload
+{ "permissions": ["submit_video", "submit_article"] }
+```
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "User permissions updated successfully.",
+  "data": { "id": "6701...", "permissions": ["submit_video", "submit_article"] }
+}
+```
+
+**`PATCH /api/v1/admin/users/:id/status`**
+```json
+// Payload
+{ "accountStatus": "suspended" }
+```
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "User account marked as suspended.",
+  "data": { "id": "6701...", "accountStatus": "suspended" }
+}
+```
+
+**`PATCH /api/v1/admin/users/:id/verify-phone`**
+```json
+// Payload
+{ "isPhoneVerified": true }
+```
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "User phone marked as verified.",
+  "data": { "id": "6701...", "isPhoneVerified": true }
+}
+```
+
+---
+
+### 3. Welcome Screen Configuration
+
+**`GET /api/v1/app-config/welcome`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Welcome screen configuration retrieved successfully.",
+  "data": {
+    "appName": "Mera Saath",
+    "tagline": "Centralized Content and Video Streaming Platform",
+    "noticeText": "All submitted content is reviewed by administrators prior to public release.",
+    "featuredVideo": {
+      "id": "v1",
+      "title": "Mera Saath Spotlight",
+      "description": "Intro video",
+      "youtubeUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "youtubeVideoId": "dQw4w9WgXcQ",
+      "thumbnailUrl": "https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+      "duration": null
+    },
+    "categoryCards": [
+      { "categoryId": "c1", "slug": "science", "title": "Science", "subtitle": "STEM videos", "icon": "flask", "order": 0 }
+    ],
+    "updatedAt": "2026-12-04T08:00:00.000Z"
+  }
+}
+```
+
+**`GET /api/v1/admin/welcome-config`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Admin welcome screen configuration retrieved.",
+  "data": {
+    "tagline": "Centralized Content and Video Streaming Platform",
+    "noticeText": "All submitted content is reviewed by administrators prior to public release.",
+    "featuredVideoId": null,
+    "featuredVideoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "featuredVideoTitle": "Mera Saath Spotlight",
+    "featuredVideoDescription": "Intro video",
+    "categoryCards": [
+      { "categoryId": "c1", "title": "Science", "subtitle": "STEM videos", "icon": "flask", "order": 0 }
+    ],
+    "updatedAt": "2026-12-04T08:00:00.000Z",
+    "preview": { "appName": "Mera Saath", "tagline": "...", "noticeText": "...", "featuredVideo": {}, "categoryCards": [] }
+  }
+}
+```
+
+**`PUT /api/v1/admin/welcome-config`**
+```json
+// Payload
+{
+  "tagline": "Centralized Content and Video Streaming Platform",
+  "noticeText": "All submitted content is reviewed by administrators prior to public release.",
+  "featuredVideoId": null,
+  "featuredVideoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  "featuredVideoTitle": "Mera Saath Spotlight",
+  "featuredVideoDescription": "Intro video",
+  "categoryCards": [
+    { "categoryId": "c1", "title": "Science", "subtitle": "STEM videos", "icon": "flask", "order": 0 }
+  ]
+}
+```
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Welcome screen configuration updated successfully.",
+  "data": { "appName": "Mera Saath", "tagline": "...", "noticeText": "...", "featuredVideo": {}, "categoryCards": [], "updatedAt": "2026-12-04T08:00:00.000Z" }
+}
+```
+
+---
+
+### 4. Private Groups
+
+**`POST /api/v1/groups`**
+```json
+// Payload
+{ "name": "Research Circle", "description": "Private team materials" }
+```
+```json
+// Response (201)
+{
+  "success": true,
+  "message": "Private group created successfully.",
+  "data": {
+    "id": "g1",
+    "name": "Research Circle",
+    "description": "Private team materials",
+    "ownerId": "u1",
+    "ownerName": "Asha Sharma",
+    "isActive": true,
+    "memberCount": 1,
+    "myRole": "owner",
+    "myPermissions": ["manage_content", "add_members", "remove_members", "edit_group_info", "manage_admins", "delete_group"],
+    "createdAt": "2026-12-04T08:00:00.000Z",
+    "updatedAt": "2026-12-04T08:00:00.000Z"
+  }
+}
+```
+
+**`GET /api/v1/groups`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Private groups retrieved successfully.",
+  "data": [
+    { "id": "g1", "name": "Research Circle", "description": "Private team materials", "ownerId": "u1", "ownerName": "Asha Sharma", "isActive": true, "memberCount": 1, "myRole": "owner", "myPermissions": [], "createdAt": "2026-12-04T08:00:00.000Z", "updatedAt": "2026-12-04T08:00:00.000Z" }
+  ]
+}
+```
+
+**`GET /api/v1/groups/:id`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Private group retrieved successfully.",
+  "data": {
+    "id": "g1",
+    "name": "Research Circle",
+    "description": "Private team materials",
+    "ownerId": "u1",
+    "isActive": true,
+    "memberCount": 2,
+    "myRole": "owner",
+    "members": [
+      { "id": "gm1", "groupId": "g1", "userId": "u1", "fullName": "Asha Sharma", "email": "asha@example.com", "userRole": "content_writer", "role": "owner", "permissions": [], "joinedAt": "2026-12-04T08:00:00.000Z" }
+    ]
+  }
+}
+```
+
+**`PATCH /api/v1/groups/:id`**
+```json
+// Payload
+{ "name": "Updated Circle", "description": "Updated description" }
+```
+```json
+// Response (200)
+{ "success": true, "message": "Private group updated successfully.", "data": { "id": "g1", "name": "Updated Circle", "description": "Updated description" } }
+```
+
+**`DELETE /api/v1/groups/:id`**
+```json
+// Response (200)
+{ "success": true, "message": "Private group deleted successfully." }
+```
+
+**`GET /api/v1/groups/:id/members`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Group members retrieved successfully.",
+  "data": [
+    { "id": "gm2", "groupId": "g1", "userId": "u2", "fullName": "Ravi Verma", "email": "ravi@example.com", "userRole": "user", "role": "member", "permissions": [], "joinedAt": "2026-12-04T08:15:00.000Z" }
+  ]
+}
+```
+
+**`POST /api/v1/groups/:id/members`**
+```json
+// Payload
+{ "userId": "u2" }
+```
+```json
+// Response (201)
+{
+  "success": true,
+  "message": "Member added to private group.",
+  "data": { "id": "gm2", "groupId": "g1", "userId": "u2", "fullName": "Ravi Verma", "email": "ravi@example.com", "userRole": "user", "role": "member", "permissions": [], "joinedAt": "2026-12-04T08:15:00.000Z" }
+}
+```
+
+**`PATCH /api/v1/groups/:id/members/:userId`**
+```json
+// Payload
+{ "role": "admin", "permissions": ["add_members", "manage_content"] }
+```
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Group member role and permissions updated successfully.",
+  "data": { "id": "gm2", "groupId": "g1", "userId": "u2", "role": "admin", "permissions": ["add_members", "manage_content"] }
+}
+```
+
+**`DELETE /api/v1/groups/:id/members/:userId`**
+```json
+// Response (200)
+{ "success": true, "message": "Member removed from private group." }
+```
+
+**`GET /api/v1/groups/:id/content`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Group content retrieved successfully.",
+  "data": {
+    "videos": [ { "id": "v1", "type": "video", "title": "...", "youtubeVideoId": "...", "thumbnailUrl": "...", "language": "en", "status": "published", "visibility": "group", "groupId": "g1", "contributorId": "...", "authorName": "...", "categoryName": "...", "views": 0, "createdAt": "..." } ],
+    "documents": [ { "id": "d1", "type": "document", "title": "...", "mimeType": "application/pdf", "fileSize": 102400, "language": "en", "iconUrl": null, "status": "published", "visibility": "group", "groupId": "g1", "contributorId": "...", "authorName": "...", "categoryName": "...", "views": 0, "createdAt": "..." } ],
+    "articles": [ { "id": "a1", "type": "content_page", "pageName": "...", "title": "...", "language": "en", "iconUrl": null, "status": "published", "visibility": "group", "groupId": "g1", "contributorId": "...", "authorName": "...", "categoryName": "...", "views": 0, "createdAt": "..." } ]
+  }
+}
+```
+
+**`POST /api/v1/groups/:id/content`**
+```json
+// Payload (JSON for video/content_page; multipart/form-data with file for document)
+{ "contentType": "content_page", "title": "Internal Guide", "categoryId": "c1", "contentHtml": "<p>Group article</p>" }
+```
+```json
+// Response (201)
+{
+  "success": true,
+  "message": "Article submitted to private group for editorial review.",
+  "data": { "id": "a1", "title": "Internal Guide", "visibility": "group", "groupId": "g1", "status": "pending" }
+}
+```
+
+**`GET /api/v1/admin/groups?search=&page=1&limit=20`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Admin groups retrieved successfully.",
+  "data": {
+    "items": [ { "id": "g1", "name": "Research Circle", "ownerName": "Asha Sharma", "memberCount": 2, "isActive": true } ],
+    "meta": { "currentPage": 1, "totalPages": 1, "totalItems": 1, "limit": 20 }
+  }
+}
+```
+
+**`POST /api/v1/admin/groups/:id/members`**
+```json
+// Payload
+{ "userId": "u2", "role": "member", "permissions": [] }
+```
+```json
+// Response (201)
+{
+  "success": true,
+  "message": "Member added to private group.",
+  "data": { "id": "gm2", "groupId": "g1", "userId": "u2", "fullName": "Ravi Verma", "email": "ravi@example.com", "userRole": "user", "role": "member", "permissions": [] }
+}
+```
+
+**`DELETE /api/v1/admin/groups/:id/members/:userId`**
+```json
+// Response (200)
+{ "success": true, "message": "Member removed from private group." }
+```
+
+**`PATCH /api/v1/admin/groups/:id/status`**
+```json
+// Payload
+{ "isActive": true }
+```
+```json
+// Response (200)
+{ "success": true, "message": "Group status updated successfully.", "data": { "id": "g1", "isActive": true } }
+```
+
+---
+
+### 5. Rich Articles (`content-pages`), Media Upload & Visibility
+
+**`POST /api/v1/media/upload`** *(multipart/form-data field: `file`)*
+```json
+// Response (201)
+{
+  "success": true,
+  "message": "Media uploaded successfully.",
+  "data": { "id": "1733300000-123456.png", "url": "/api/v1/media/1733300000-123456.png", "fileName": "icon.png", "mimeType": "image/png", "fileSize": 20480 }
+}
+```
+
+**`POST /api/v1/content-pages`**
+```json
+// Payload
+{
+  "pageName": "Clean Energy Guide",
+  "title": "Clean Energy Guide",
+  "description": "Summary text",
+  "categoryId": "c1",
+  "subCategoryId": null,
+  "topicIds": [],
+  "tags": [],
+  "language": "",
+  "visibility": "public",
+  "groupId": null,
+  "iconUrl": "/api/v1/media/1733300000-123456.png",
+  "templateId": "article",
+  "creationMethod": "rich_editor",
+  "contentHtml": "<p>Formatted article body</p>",
+  "blocks": [],
+  "metadata": {}
+}
+```
+```json
+// Response (201)
+{
+  "success": true,
+  "message": "Article submitted successfully.",
+  "data": { "id": "a1", "pageName": "Clean Energy Guide", "title": "Clean Energy Guide", "categoryId": "c1", "language": "en", "visibility": "public", "status": "pending", "createdAt": "2026-12-04T08:00:00.000Z" }
+}
+```
+
+**`GET /api/v1/content-pages?page=1&limit=20&categoryId=&subCategoryId=&topicId=&topicIds=&tagIds=&language=&search=`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Published articles retrieved successfully.",
+  "data": {
+    "items": [ { "id": "a1", "pageName": "Clean Energy Guide", "title": "Clean Energy Guide", "language": "en", "status": "published", "visibility": "public" } ],
+    "meta": { "currentPage": 1, "totalPages": 1, "totalItems": 1, "limit": 20 }
+  }
+}
+```
+
+**`GET /api/v1/content-pages/my-submissions?page=1&limit=20&status=`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Your submitted articles retrieved successfully.",
+  "data": { "items": [ { "id": "a1", "pageName": "Clean Energy Guide", "title": "Clean Energy Guide", "status": "pending" } ], "meta": { "currentPage": 1, "totalPages": 1, "totalItems": 1, "limit": 20 } }
+}
+```
+
+**`GET /api/v1/content-pages/:id`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Article retrieved successfully.",
+  "data": { "id": "a1", "pageName": "Clean Energy Guide", "title": "Clean Energy Guide", "contentHtml": "<p>Formatted article body</p>", "categoryId": "c1", "language": "en", "visibility": "public", "status": "published" }
+}
+```
+
+**`PATCH /api/v1/content-pages/:id`**
+```json
+// Payload
+{ "title": "Updated Guide", "description": "Updated", "contentHtml": "<p>Updated body</p>" }
+```
+```json
+// Response (200)
+{ "success": true, "message": "Article updated successfully.", "data": { "id": "a1", "title": "Updated Guide", "status": "pending" } }
+```
+
+**`PATCH /api/v1/content-pages/:id/visibility`**, **`PATCH /api/v1/videos/:id/visibility`**, **`PATCH /api/v1/documents/:id/visibility`**, **`PATCH /api/v1/admin/content-pages/:id/visibility`**
+```json
+// Payload
+{ "visibility": "group", "groupId": "g1" }
+```
+```json
+// Response (200)
+{ "success": true, "message": "Visibility updated successfully.", "data": { "id": "a1", "visibility": "group", "groupId": "g1" } }
+```
+
+**`GET /api/v1/admin/content-pages?page=1&limit=12&status=&categoryId=&search=`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Admin articles queue retrieved.",
+  "data": { "items": [ { "id": "a1", "title": "Clean Energy Guide", "status": "pending" } ], "meta": { "currentPage": 1, "totalPages": 1, "totalItems": 1, "limit": 12 } }
+}
+```
+
+**`GET /api/v1/admin/content-pages/metrics`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Article metrics retrieved.",
+  "data": { "pendingCount": 1, "approvedCount": 0, "publishedCount": 5, "rejectedCount": 0, "totalCount": 6 }
+}
+```
+
+**`PATCH /api/v1/admin/content-pages/:id/review`**
+```json
+// Payload
+{ "status": "published", "rejectionReason": "" }
+```
+```json
+// Response (200)
+{ "success": true, "message": "Article reviewed successfully.", "data": { "id": "a1", "status": "published" } }
+```
+
+---
+
+### 6. Topics & Languages
+
+**`GET /api/v1/topics?categoryId=`** & **`GET /api/v1/admin/topics?categoryId=`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Topics retrieved successfully.",
+  "data": [ { "id": "t1", "name": "Clean Energy", "slug": "clean-energy", "categoryId": "c1", "description": "Solar", "isActive": true } ]
+}
+```
+
+**`POST /api/v1/admin/topics`** & **`PATCH /api/v1/admin/topics/:id`**
+```json
+// Payload
+{ "name": "Clean Energy", "categoryId": "c1", "description": "Solar", "isActive": true }
+```
+```json
+// Response (201 / 200)
+{
+  "success": true,
+  "message": "Topic created successfully.",
+  "data": { "id": "t1", "name": "Clean Energy", "slug": "clean-energy", "categoryId": "c1", "description": "Solar", "isActive": true }
+}
+```
+
+**`DELETE /api/v1/admin/topics/:id`**
+```json
+// Response (200)
+{ "success": true, "message": "Topic deleted successfully." }
+```
+
+**`GET /api/v1/languages`** & **`GET /api/v1/admin/languages`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Languages retrieved successfully.",
+  "data": [ { "id": "l1", "name": "Hindi", "code": "hi", "nativeName": "हिन्दी", "isActive": true } ]
+}
+```
+
+**`POST /api/v1/admin/languages`** & **`PATCH /api/v1/admin/languages/:id`**
+```json
+// Payload
+{ "name": "Hindi", "code": "hi", "nativeName": "हिन्दी", "isActive": true }
+```
+```json
+// Response (201 / 200)
+{
+  "success": true,
+  "message": "Language created successfully.",
+  "data": { "id": "l1", "name": "Hindi", "code": "hi", "nativeName": "हिन्दी", "isActive": true }
+}
+```
+
+**`DELETE /api/v1/admin/languages/:id`**
+```json
+// Response (200)
+{ "success": true, "message": "Language deleted successfully." }
+```
+
+---
+
+### 7. Related Content
+
+**`GET /api/v1/videos/:id/related?limit=6`**, **`GET /api/v1/documents/:id/related?limit=6`**, **`GET /api/v1/content-pages/:id/related?limit=6`**, **`GET /api/v1/content/:type/:id/related?limit=6`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Related content retrieved successfully.",
+  "data": [
+    {
+      "id": "v2",
+      "type": "video",
+      "title": "Solar Basics",
+      "description": "...",
+      "thumbnailUrl": "...",
+      "youtubeVideoId": "...",
+      "iconUrl": null,
+      "language": "en",
+      "category": { "id": "c1", "name": "Science", "slug": "science" },
+      "subCategory": null,
+      "topics": [ { "id": "t1", "name": "Clean Energy", "slug": "clean-energy" } ],
+      "tags": [],
+      "views": 12,
+      "publishedAt": "2026-12-04T08:00:00.000Z",
+      "createdAt": "2026-12-04T08:00:00.000Z",
+      "matchScore": 10,
+      "matchReasons": ["Shared topic: Clean Energy"]
+    }
+  ]
+}
+```
+
+---
+
+### 8. Push Diagnostics & Dynamic Notification Types
+
+**`GET /api/v1/notifications/device-tokens`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Registered device tokens retrieved successfully.",
+  "data": [
+    { "id": "dt1", "tokenPreview": "eXyZ12345678...mToken", "channel": "fcm", "platform": "android", "deviceId": "10BF8U2X710049H", "isActive": true, "updatedAt": "2026-12-04T08:00:00.000Z" }
+  ]
+}
+```
+
+**`POST /api/v1/notifications/test-push`**
+```json
+// Payload
+{}
+```
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Test push notification dispatched.",
+  "data": { "pushEnabled": true, "registeredTokenCount": 1, "sentCount": 1, "failedCount": 0, "warnings": [], "details": [] }
+}
+```
+
+**`GET /api/v1/notifications/types`** & **`GET /api/v1/admin/notification-types`**
+```json
+// Response (200)
+{
+  "success": true,
+  "message": "Notification types retrieved successfully.",
+  "data": [
+    { "id": "nt1", "key": "submission_pending", "label": "Submission Pending Review", "description": "...", "statusCategory": "pending", "color": "#F59E0B", "defaultEnabled": true, "isActive": true, "sortOrder": 1 }
+  ]
+}
+```
+
+**`POST /api/v1/admin/notification-types`** & **`PATCH /api/v1/admin/notification-types/:id`**
+```json
+// Payload
+{ "key": "group_invite", "label": "Group Invite", "description": "Notify on group invite", "statusCategory": "group", "color": "#6366F1", "defaultEnabled": true, "isActive": true, "sortOrder": 5 }
+```
+```json
+// Response (201 / 200)
+{
+  "success": true,
+  "message": "Notification type created.",
+  "data": { "id": "nt2", "key": "group_invite", "label": "Group Invite", "description": "Notify on group invite", "statusCategory": "group", "color": "#6366F1", "defaultEnabled": true, "isActive": true, "sortOrder": 5 }
+}
+```
+
+**`DELETE /api/v1/admin/notification-types/:id`**
+```json
+// Response (200)
+{ "success": true, "message": "Notification type deleted." }
+```
+
