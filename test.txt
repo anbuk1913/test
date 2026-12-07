@@ -1,40 +1,168 @@
-npx serve . -l 3000
+### 1. Get Content Visibility Details
+- **Endpoint:** `GET /api/v1/content/:id/visibility?contentType=video`
+- **Payload:** None *(Query: `contentType` = `video` | `document` | `content_page`)*
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Content visibility settings retrieved successfully.",
+  "data": {
+    "contentId": "101",
+    "contentType": "video",
+    "title": "Sample Video Title",
+    "status": "approved",
+    "isPublic": false,
+    "is_public": false,
+    "visibility": "group",
+    "groupId": "grp_1",
+    "groupIds": ["grp_1"],
+    "canManageVisibility": true,
+    "authorizedGroups": [
+      {
+        "id": "grp_1",
+        "name": "Friends Group",
+        "description": "Private friends circle",
+        "ownerId": "user_1",
+        "ownerName": "Group Owner",
+        "memberCount": 12,
+        "myRole": "owner",
+        "isActive": true
+      }
+    ],
+    "history": [
+      {
+        "id": "hist_1",
+        "contentType": "video",
+        "contentId": "101",
+        "contentTitle": "Sample Video Title",
+        "changedBy": "user_1",
+        "changedByName": "Group Owner",
+        "changedByEmail": "owner@example.com",
+        "previousIsPublic": false,
+        "newIsPublic": true,
+        "previousGroupIds": ["grp_1"],
+        "newGroupIds": ["grp_1", "grp_2"],
+        "previousGroupNames": ["Friends Group"],
+        "newGroupNames": ["Friends Group", "Education Group"],
+        "note": null,
+        "createdAt": "2026-12-07T05:30:00.000Z"
+      }
+    ]
+  }
+}
+```
 
+---
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>QuickPCM - Figma Prototype</title>
+### 2. Update Content Visibility
+- **Endpoint:** `PUT /api/v1/content/:id/visibility` *(or `PATCH /api/v1/content/:id/visibility`)*
+- **Payload:**
+```json
+{
+  "contentType": "video",
+  "is_public": true,
+  "isPublic": true,
+  "visibility": "public",
+  "groupIds": ["grp_1", "grp_2"],
+  "note": "Optional visibility change note"
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Content visibility updated successfully.",
+  "data": {
+    "id": "101",
+    "contentId": "101",
+    "contentType": "video",
+    "title": "Sample Video Title",
+    "status": "approved",
+    "isPublic": true,
+    "is_public": true,
+    "visibility": "public",
+    "groupId": "grp_1",
+    "groupIds": ["grp_1", "grp_2"],
+    "canManageVisibility": true,
+    "latestHistoryId": "hist_2",
+    "history": [
+      {
+        "id": "hist_2",
+        "contentType": "video",
+        "contentId": "101",
+        "contentTitle": "Sample Video Title",
+        "changedBy": "user_1",
+        "changedByName": "Group Owner",
+        "changedByEmail": "owner@example.com",
+        "previousIsPublic": false,
+        "newIsPublic": true,
+        "previousGroupIds": ["grp_1"],
+        "newGroupIds": ["grp_1", "grp_2"],
+        "previousGroupNames": ["Friends Group"],
+        "newGroupNames": ["Friends Group", "Education Group"],
+        "note": "Optional visibility change note",
+        "createdAt": "2026-12-07T05:35:00.000Z"
+      }
+    ]
+  }
+}
+```
 
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
+---
+
+### 3. Per-Type Fallback Visibility Endpoints
+- **Endpoints:**
+  - `PUT / PATCH /api/v1/videos/:id/visibility`
+  - `PUT / PATCH /api/v1/documents/:id/visibility`
+  - `PUT / PATCH /api/v1/pdfs/:id/visibility`
+  - `PUT / PATCH /api/v1/content-pages/:id/visibility`
+  - `PUT / PATCH /api/v1/admin/videos/:id/visibility`
+  - `PUT / PATCH /api/v1/admin/documents/:id/visibility`
+  - `PUT / PATCH /api/v1/admin/pdfs/:id/visibility`
+  - `PUT / PATCH /api/v1/admin/content-pages/:id/visibility`
+- **Payload:**
+```json
+{
+  "is_public": true,
+  "isPublic": true,
+  "visibility": "public",
+  "groupIds": ["grp_1", "grp_2"],
+  "note": "Optional visibility change note"
+}
+```
+- **Response (`200 OK`):** Same as Endpoint #2 above.
+
+---
+
+### 4. Get Visibility History
+- **Endpoints:**
+  - `GET /api/v1/content/:id/visibility-history?contentType=video`
+  - `GET /api/v1/admin/visibility-history`
+  - `GET /api/v1/admin/content/:type/:id/visibility-history`
+- **Payload:** None *(Query optional: `contentType`, `contentId`, `limit`)*
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Visibility audit history retrieved successfully.",
+  "data": [
+    {
+      "id": "hist_2",
+      "contentType": "video",
+      "contentId": "101",
+      "contentTitle": "Sample Video Title",
+      "changedBy": "user_1",
+      "changedByName": "Group Owner",
+      "changedByEmail": "owner@example.com",
+      "previousIsPublic": false,
+      "newIsPublic": true,
+      "previousGroupIds": ["grp_1"],
+      "newGroupIds": ["grp_1", "grp_2"],
+      "previousGroupNames": ["Friends Group"],
+      "newGroupNames": ["Friends Group", "Education Group"],
+      "note": "Optional visibility change note",
+      "createdAt": "2026-12-07T05:35:00.000Z"
     }
-
-    body {
-      width: 100%;
-      height: 100vh;
-      overflow: hidden;
-    }
-
-    iframe {
-      width: 100%;
-      height: 100%;
-      border: none;
-    }
-  </style>
-</head>
-<body>
-
-  <iframe
-    src="https://www.figma.com/embed?embed_host=share&url=https%3A%2F%2Fwww.figma.com%2Fproto%2FkRuwHONphv9jOzFttXF8FU%2FQuickPCM%3Fnode-id%3D80-5180%26viewport%3D586%252C34%252C0.08%26scaling%3Dmin-zoom%26content-scaling%3Dfixed%26page-id%3D69%253A1485"
-    allowfullscreen
-    title="QuickPCM Figma Prototype">
-  </iframe>
-
-</body>
-</html>
+  ]
+}
+```
