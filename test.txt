@@ -1,4 +1,3 @@
-inta apis kodu bro
 
 ## 1. User Personal Profile & Avatar (Auth Required: `Bearer <token>`)
 
