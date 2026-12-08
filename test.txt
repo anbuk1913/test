@@ -1,39 +1,336 @@
+inta apis kodu bro
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MyCarePedia - Medicare UI</title>
+## 1. User Personal Profile & Avatar (Auth Required: `Bearer <token>`)
 
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+### 1.1 Get My Profile
+- **Endpoint:** `GET /api/v1/users/me` *(and returned in `GET /api/v1/auth/me` / `POST /api/v1/auth/login`)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Profile retrieved successfully.",
+  "data": {
+    "id": "67a1b2c3d4e5f60718293a4b",
+    "fullName": "Aarav Mehta",
+    "email": "aarav@example.com",
+    "phoneNumber": "+91 98765 43210",
+    "isPhoneVerified": false,
+    "phoneVerifiedAt": null,
+    "avatarUrl": "/api/v1/users/avatar/avatar-67a1b2-1733640000.jpg",
+    "aboutMe": "Educator sharing science and community guides.",
+    "profession": "Educator",
+    "communityRole": "Community Mentor",
+    "profileTheme": "modern_minimal",
+    "hobbyIds": ["hb_1", "hb_2"],
+    "hobbies": [
+      { "id": "hb_1", "kind": "hobby", "name": "Reading", "slug": "reading", "description": "Books and articles", "icon": "book", "sortOrder": 1, "isActive": true },
+      { "id": "hb_2", "kind": "hobby", "name": "Photography", "slug": "photography", "description": "Portraits & nature", "icon": "camera", "sortOrder": 2, "isActive": true }
+    ],
+    "interestIds": ["int_1"],
+    "interests": [
+      { "id": "int_1", "kind": "interest", "name": "Technology & AI", "slug": "technology-ai", "description": "Software & AI", "icon": "cpu", "sortOrder": 1, "isActive": true }
+    ],
+    "role": "user",
+    "termsAccepted": true,
+    "termsAcceptedAt": "2026-12-01T10:00:00.000Z",
+    "permissions": [],
+    "isEmailVerified": true,
+    "accountStatus": "active",
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "updatedAt": "2026-12-08T06:30:00.000Z"
+  }
+}
+```
+
+---
+
+### 1.2 Update Personal Profile
+- **Endpoint:** `PATCH /api/v1/users/me`
+- **Payload (all fields optional):**
+```json
+{
+  "fullName": "Aarav Mehta",
+  "phoneNumber": "+91 98765 43210",
+  "aboutMe": "Educator sharing science and community guides.",
+  "profession": "Educator",
+  "communityRole": "Community Mentor",
+  "profileTheme": "professional",
+  "hobbyIds": ["hb_1", "hb_2"],
+  "interestIds": ["int_1"]
+}
+```
+  - *Note:* Auth `role` and `email` remain protected (`403` if client tries to alter `role`, `400` for direct `email` change).
+  - *Validation:* `aboutMe` max 500 chars, `profession` max 120 chars, `communityRole` max 120 chars, `hobbyIds`/`interestIds` max 50 active IDs, `profileTheme` in `['modern_minimal', 'professional', 'creative_colorful', 'elegant_classic']`.
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Profile updated successfully.",
+  "data": { "...updated UserProfile object (same shape as GET /users/me)..." }
+}
+```
+
+---
+
+### 1.3 Update Hobbies & Interests Only *(Optional Dedicated Endpoint)*
+- **Endpoint:** `PUT /api/v1/users/me/hobbies-interests` *(alias: `PATCH /api/v1/users/me/hobbies-interests`)*
+- **Payload:**
+```json
+{
+  "hobbyIds": ["hb_1", "hb_2"],
+  "interestIds": ["int_1", "int_3"]
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Hobbies and interests updated successfully.",
+  "data": { "...updated UserProfile object..." }
+}
+```
+
+---
+
+### 1.4 Upload / Change Profile Picture
+- **Endpoint:** `POST /api/v1/users/me/avatar`
+- **Payload:** `multipart/form-data` with field `avatar` (`.jpg`, `.jpeg`, `.png`, `.webp`, max 5 MB)
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Avatar uploaded successfully.",
+  "data": {
+    "avatarUrl": "/api/v1/users/avatar/avatar-67a1b2-1733640000.jpg"
+  }
+}
+```
+
+### 1.5 Fetch Profile Picture
+- **Endpoint:** `GET /api/v1/users/avatar/:filename` *(public image stream)*
+- **Response (`200 OK`):** Binary image (`image/jpeg`, `image/png`, or `image/webp`)
+
+### 1.6 Remove Profile Picture
+- **Endpoint:** `DELETE /api/v1/users/me/avatar`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Avatar removed successfully.",
+  "data": {
+    "avatarUrl": null
+  }
+}
+```
+
+---
+
+## 2. Profile Themes
+
+### 2.1 Get Available Profile Themes
+- **Endpoint:** `GET /api/v1/users/profile-themes` *(alias: `GET /api/v1/profile-themes`)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Profile themes retrieved successfully.",
+  "data": [
+    {
+      "id": "modern_minimal",
+      "name": "Modern and Minimal",
+      "tagline": "Clean monochrome clarity with emerald accents",
+      "description": "Crisp hairline borders, spacious whitespace, and understated typography designed for effortless readability.",
+      "layoutVariant": "minimal",
+      "sortOrder": 1,
+      "isActive": true,
+      "preview": {
+        "light": {
+          "bannerBackground": "#F4F4F5",
+          "bannerAccent": "#10B981",
+          "surfaceBackground": "#FFFFFF",
+          "surfaceBorder": "#E4E4E7",
+          "textPrimary": "#111827",
+          "textSecondary": "#52525B",
+          "chipBackground": "#ECFDF5",
+          "chipText": "#065F46",
+          "avatarRing": "#10B981"
+        },
+        "dark": {
+          "bannerBackground": "#18181B",
+          "bannerAccent": "#34D399",
+          "surfaceBackground": "#111827",
+          "surfaceBorder": "#27272A",
+          "textPrimary": "#FAFAFA",
+          "textSecondary": "#A1A1AA",
+          "chipBackground": "#064E3B",
+          "chipText": "#A7F3D0",
+          "avatarRing": "#34D399"
         }
+      }
+    }
+  ]
+}
+```
+  - Returns all 4 themes: `modern_minimal`, `professional` (`structured`), `creative_colorful` (`expressive`), `elegant_classic` (`editorial`).
 
-        html, body {
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-        }
+---
 
-        iframe {
-            width: 100%;
-            height: 100%;
-            border: none;
-            display: block;
-        }
-    </style>
-</head>
-<body>
+### 2.2 Save Selected Profile Theme (Auth Required)
+- **Endpoint:** `PATCH /api/v1/users/me/theme` *(alias: `PUT /api/v1/users/me/theme`)*
+- **Payload:**
+```json
+{
+  "profileTheme": "creative_colorful"
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Profile theme updated successfully.",
+  "data": { "...updated UserProfile object with profileTheme: 'creative_colorful'..." }
+}
+```
 
-    <iframe
-        src="https://www.figma.com/embed?embed_host=share&url=https%3A%2F%2Fwww.figma.com%2Fproto%2FDrZ3M7zqBgu43Q4zlyom0a%2FMyCarePedia-Medicare-UI%3Fnode-id%3D63-1007%26p%3Df%26scaling%3Dmin-zoom%26content-scaling%3Dfixed%26page-id%3D0%253A1"
-        allowfullscreen
-        title="MyCarePedia Figma Prototype">
-    </iframe>
+---
 
-</body>
-</html>
+## 3. Public / User Hobby & Interest Options
+
+### 3.1 List Active Hobbies
+- **Endpoint:** `GET /api/v1/hobbies`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Hobbies retrieved successfully.",
+  "data": [
+    {
+      "id": "hb_1",
+      "kind": "hobby",
+      "name": "Reading",
+      "slug": "reading",
+      "description": "Books, articles, and literary fiction or non-fiction",
+      "icon": "book",
+      "sortOrder": 1,
+      "isActive": true
+    }
+  ]
+}
+```
+
+### 3.2 List Active Interests
+- **Endpoint:** `GET /api/v1/interests`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Interests retrieved successfully.",
+  "data": [
+    {
+      "id": "int_1",
+      "kind": "interest",
+      "name": "Technology & AI",
+      "slug": "technology-ai",
+      "description": "Emerging software, AI tools, and digital innovation",
+      "icon": "cpu",
+      "sortOrder": 1,
+      "isActive": true
+    }
+  ]
+}
+```
+
+---
+
+## 4. Admin Web: Manage Hobbies & Interests (Admin Auth Required: `role = 'admin'`)
+
+Both **Hobbies** (`/api/v1/admin/hobbies`) and **Interests** (`/api/v1/admin/interests`) use the exact same CRUD contract:
+
+### 4.1 List All Options (Active + Disabled)
+- **Endpoints:**
+  - `GET /api/v1/admin/hobbies`
+  - `GET /api/v1/admin/interests`
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Hobbies retrieved successfully.",
+  "data": [
+    {
+      "id": "hb_1",
+      "kind": "hobby",
+      "name": "Reading",
+      "slug": "reading",
+      "description": "Books and articles",
+      "icon": "book",
+      "sortOrder": 1,
+      "isActive": true,
+      "createdAt": "2026-12-08T06:00:00.000Z",
+      "updatedAt": "2026-12-08T06:00:00.000Z"
+    }
+  ]
+}
+```
+
+### 4.2 Create Option
+- **Endpoints:**
+  - `POST /api/v1/admin/hobbies`
+  - `POST /api/v1/admin/interests`
+- **Payload:**
+```json
+{
+  "name": "Photography",
+  "description": "Nature and portrait photography",
+  "icon": "camera",
+  "sortOrder": 2,
+  "isActive": true
+}
+```
+- **Response (`201 Created`):**
+```json
+{
+  "success": true,
+  "message": "Hobby created successfully.",
+  "data": { "id": "hb_2", "kind": "hobby", "name": "Photography", "slug": "photography", "description": "Nature and portrait photography", "icon": "camera", "sortOrder": 2, "isActive": true }
+}
+```
+
+### 4.3 Edit or Enable/Disable Option
+- **Endpoints:**
+  - `PATCH /api/v1/admin/hobbies/:id`
+  - `PATCH /api/v1/admin/interests/:id`
+- **Payload (any subset):**
+```json
+{
+  "name": "Street Photography",
+  "description": "Urban storytelling",
+  "icon": "camera",
+  "isActive": false
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Hobby updated successfully.",
+  "data": { "id": "hb_2", "kind": "hobby", "name": "Street Photography", "slug": "street-photography", "description": "Urban storytelling", "icon": "camera", "sortOrder": 2, "isActive": false }
+}
+```
+
+### 4.4 Delete Option
+- **Endpoints:**
+  - `DELETE /api/v1/admin/hobbies/:id`
+  - `DELETE /api/v1/admin/interests/:id`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Hobby deleted successfully."
+}
+```
