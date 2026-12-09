@@ -1,335 +1,405 @@
+## 1. Personalized Favorite Collections *(Auth Required)*
 
-## 1. User Personal Profile & Avatar (Auth Required: `Bearer <token>`)
-
-### 1.1 Get My Profile
-- **Endpoint:** `GET /api/v1/users/me` *(and returned in `GET /api/v1/auth/me` / `POST /api/v1/auth/login`)*
+### 1.1 List My Collections
+- **Endpoint:** `GET /api/v1/favorites/collections`
+- **Query Params (optional):** `?sectionName=Music`
 - **Payload:** None
 - **Response (`200 OK`):**
 ```json
 {
   "success": true,
-  "message": "Profile retrieved successfully.",
-  "data": {
-    "id": "67a1b2c3d4e5f60718293a4b",
-    "fullName": "Aarav Mehta",
-    "email": "aarav@example.com",
-    "phoneNumber": "+91 98765 43210",
-    "isPhoneVerified": false,
-    "phoneVerifiedAt": null,
-    "avatarUrl": "/api/v1/users/avatar/avatar-67a1b2-1733640000.jpg",
-    "aboutMe": "Educator sharing science and community guides.",
-    "profession": "Educator",
-    "communityRole": "Community Mentor",
-    "profileTheme": "modern_minimal",
-    "hobbyIds": ["hb_1", "hb_2"],
-    "hobbies": [
-      { "id": "hb_1", "kind": "hobby", "name": "Reading", "slug": "reading", "description": "Books and articles", "icon": "book", "sortOrder": 1, "isActive": true },
-      { "id": "hb_2", "kind": "hobby", "name": "Photography", "slug": "photography", "description": "Portraits & nature", "icon": "camera", "sortOrder": 2, "isActive": true }
-    ],
-    "interestIds": ["int_1"],
-    "interests": [
-      { "id": "int_1", "kind": "interest", "name": "Technology & AI", "slug": "technology-ai", "description": "Software & AI", "icon": "cpu", "sortOrder": 1, "isActive": true }
-    ],
-    "role": "user",
-    "termsAccepted": true,
-    "termsAcceptedAt": "2026-12-01T10:00:00.000Z",
-    "permissions": [],
-    "isEmailVerified": true,
-    "accountStatus": "active",
-    "createdAt": "2026-12-01T10:00:00.000Z",
-    "updatedAt": "2026-12-08T06:30:00.000Z"
-  }
-}
-```
-
----
-
-### 1.2 Update Personal Profile
-- **Endpoint:** `PATCH /api/v1/users/me`
-- **Payload (all fields optional):**
-```json
-{
-  "fullName": "Aarav Mehta",
-  "phoneNumber": "+91 98765 43210",
-  "aboutMe": "Educator sharing science and community guides.",
-  "profession": "Educator",
-  "communityRole": "Community Mentor",
-  "profileTheme": "professional",
-  "hobbyIds": ["hb_1", "hb_2"],
-  "interestIds": ["int_1"]
-}
-```
-  - *Note:* Auth `role` and `email` remain protected (`403` if client tries to alter `role`, `400` for direct `email` change).
-  - *Validation:* `aboutMe` max 500 chars, `profession` max 120 chars, `communityRole` max 120 chars, `hobbyIds`/`interestIds` max 50 active IDs, `profileTheme` in `['modern_minimal', 'professional', 'creative_colorful', 'elegant_classic']`.
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Profile updated successfully.",
-  "data": { "...updated UserProfile object (same shape as GET /users/me)..." }
-}
-```
-
----
-
-### 1.3 Update Hobbies & Interests Only *(Optional Dedicated Endpoint)*
-- **Endpoint:** `PUT /api/v1/users/me/hobbies-interests` *(alias: `PATCH /api/v1/users/me/hobbies-interests`)*
-- **Payload:**
-```json
-{
-  "hobbyIds": ["hb_1", "hb_2"],
-  "interestIds": ["int_1", "int_3"]
-}
-```
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Hobbies and interests updated successfully.",
-  "data": { "...updated UserProfile object..." }
-}
-```
-
----
-
-### 1.4 Upload / Change Profile Picture
-- **Endpoint:** `POST /api/v1/users/me/avatar`
-- **Payload:** `multipart/form-data` with field `avatar` (`.jpg`, `.jpeg`, `.png`, `.webp`, max 5 MB)
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Avatar uploaded successfully.",
-  "data": {
-    "avatarUrl": "/api/v1/users/avatar/avatar-67a1b2-1733640000.jpg"
-  }
-}
-```
-
-### 1.5 Fetch Profile Picture
-- **Endpoint:** `GET /api/v1/users/avatar/:filename` *(public image stream)*
-- **Response (`200 OK`):** Binary image (`image/jpeg`, `image/png`, or `image/webp`)
-
-### 1.6 Remove Profile Picture
-- **Endpoint:** `DELETE /api/v1/users/me/avatar`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Avatar removed successfully.",
-  "data": {
-    "avatarUrl": null
-  }
-}
-```
-
----
-
-## 2. Profile Themes
-
-### 2.1 Get Available Profile Themes
-- **Endpoint:** `GET /api/v1/users/profile-themes` *(alias: `GET /api/v1/profile-themes`)*
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Profile themes retrieved successfully.",
+  "message": "Favorite collections retrieved successfully.",
   "data": [
     {
-      "id": "modern_minimal",
-      "name": "Modern and Minimal",
-      "tagline": "Clean monochrome clarity with emerald accents",
-      "description": "Crisp hairline borders, spacious whitespace, and understated typography designed for effortless readability.",
-      "layoutVariant": "minimal",
+      "id": "col_01abc",
+      "userId": "usr_01xyz",
+      "name": "Christian Songs",
+      "sectionName": "Music",
+      "description": "Sunday choir & worship",
       "sortOrder": 1,
-      "isActive": true,
-      "preview": {
-        "light": {
-          "bannerBackground": "#F4F4F5",
-          "bannerAccent": "#10B981",
-          "surfaceBackground": "#FFFFFF",
-          "surfaceBorder": "#E4E4E7",
-          "textPrimary": "#111827",
-          "textSecondary": "#52525B",
-          "chipBackground": "#ECFDF5",
-          "chipText": "#065F46",
-          "avatarRing": "#10B981"
-        },
-        "dark": {
-          "bannerBackground": "#18181B",
-          "bannerAccent": "#34D399",
-          "surfaceBackground": "#111827",
-          "surfaceBorder": "#27272A",
-          "textPrimary": "#FAFAFA",
-          "textSecondary": "#A1A1AA",
-          "chipBackground": "#064E3B",
-          "chipText": "#A7F3D0",
-          "avatarRing": "#34D399"
-        }
-      }
-    }
-  ]
-}
-```
-  - Returns all 4 themes: `modern_minimal`, `professional` (`structured`), `creative_colorful` (`expressive`), `elegant_classic` (`editorial`).
-
----
-
-### 2.2 Save Selected Profile Theme (Auth Required)
-- **Endpoint:** `PATCH /api/v1/users/me/theme` *(alias: `PUT /api/v1/users/me/theme`)*
-- **Payload:**
-```json
-{
-  "profileTheme": "creative_colorful"
-}
-```
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Profile theme updated successfully.",
-  "data": { "...updated UserProfile object with profileTheme: 'creative_colorful'..." }
-}
-```
-
----
-
-## 3. Public / User Hobby & Interest Options
-
-### 3.1 List Active Hobbies
-- **Endpoint:** `GET /api/v1/hobbies`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Hobbies retrieved successfully.",
-  "data": [
-    {
-      "id": "hb_1",
-      "kind": "hobby",
-      "name": "Reading",
-      "slug": "reading",
-      "description": "Books, articles, and literary fiction or non-fiction",
-      "icon": "book",
-      "sortOrder": 1,
-      "isActive": true
+      "videoCount": 4,
+      "createdAt": "2026-12-09T10:00:00.000Z",
+      "updatedAt": "2026-12-09T10:15:00.000Z"
     }
   ]
 }
 ```
 
-### 3.2 List Active Interests
-- **Endpoint:** `GET /api/v1/interests`
-- **Payload:** None
-- **Response (`200 OK`):**
+### 1.2 Create Collection
+- **Endpoint:** `POST /api/v1/favorites/collections`
+- **Payload:** (`name`: 2–80 chars required; `sectionName`: optional max 80 chars; `description`: optional max 250 chars)
 ```json
 {
-  "success": true,
-  "message": "Interests retrieved successfully.",
-  "data": [
-    {
-      "id": "int_1",
-      "kind": "interest",
-      "name": "Technology & AI",
-      "slug": "technology-ai",
-      "description": "Emerging software, AI tools, and digital innovation",
-      "icon": "cpu",
-      "sortOrder": 1,
-      "isActive": true
-    }
-  ]
-}
-```
-
----
-
-## 4. Admin Web: Manage Hobbies & Interests (Admin Auth Required: `role = 'admin'`)
-
-Both **Hobbies** (`/api/v1/admin/hobbies`) and **Interests** (`/api/v1/admin/interests`) use the exact same CRUD contract:
-
-### 4.1 List All Options (Active + Disabled)
-- **Endpoints:**
-  - `GET /api/v1/admin/hobbies`
-  - `GET /api/v1/admin/interests`
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Hobbies retrieved successfully.",
-  "data": [
-    {
-      "id": "hb_1",
-      "kind": "hobby",
-      "name": "Reading",
-      "slug": "reading",
-      "description": "Books and articles",
-      "icon": "book",
-      "sortOrder": 1,
-      "isActive": true,
-      "createdAt": "2026-12-08T06:00:00.000Z",
-      "updatedAt": "2026-12-08T06:00:00.000Z"
-    }
-  ]
-}
-```
-
-### 4.2 Create Option
-- **Endpoints:**
-  - `POST /api/v1/admin/hobbies`
-  - `POST /api/v1/admin/interests`
-- **Payload:**
-```json
-{
-  "name": "Photography",
-  "description": "Nature and portrait photography",
-  "icon": "camera",
-  "sortOrder": 2,
-  "isActive": true
+  "name": "Christian Songs",
+  "sectionName": "Music",
+  "description": "Sunday choir & worship"
 }
 ```
 - **Response (`201 Created`):**
 ```json
 {
   "success": true,
-  "message": "Hobby created successfully.",
-  "data": { "id": "hb_2", "kind": "hobby", "name": "Photography", "slug": "photography", "description": "Nature and portrait photography", "icon": "camera", "sortOrder": 2, "isActive": true }
+  "message": "Favorite collection created successfully.",
+  "data": {
+    "id": "col_01abc",
+    "userId": "usr_01xyz",
+    "name": "Christian Songs",
+    "sectionName": "Music",
+    "description": "Sunday choir & worship",
+    "sortOrder": 1,
+    "videoCount": 0,
+    "createdAt": "2026-12-09T10:00:00.000Z",
+    "updatedAt": "2026-12-09T10:00:00.000Z"
+  }
 }
 ```
 
-### 4.3 Edit or Enable/Disable Option
-- **Endpoints:**
-  - `PATCH /api/v1/admin/hobbies/:id`
-  - `PATCH /api/v1/admin/interests/:id`
-- **Payload (any subset):**
+### 1.3 Rename / Update Collection
+- **Endpoint:** `PATCH /api/v1/favorites/collections/:collectionId` *(alias: `PUT`)*
+- **Payload (all fields optional):**
 ```json
 {
-  "name": "Street Photography",
-  "description": "Urban storytelling",
-  "icon": "camera",
-  "isActive": false
+  "name": "Gospel & Choir Songs",
+  "sectionName": "Music",
+  "description": "Updated personal note",
+  "sortOrder": 2
 }
 ```
 - **Response (`200 OK`):**
 ```json
 {
   "success": true,
-  "message": "Hobby updated successfully.",
-  "data": { "id": "hb_2", "kind": "hobby", "name": "Street Photography", "slug": "street-photography", "description": "Urban storytelling", "icon": "camera", "sortOrder": 2, "isActive": false }
+  "message": "Favorite collection updated successfully.",
+  "data": {
+    "id": "col_01abc",
+    "userId": "usr_01xyz",
+    "name": "Gospel & Choir Songs",
+    "sectionName": "Music",
+    "description": "Updated personal note",
+    "sortOrder": 2,
+    "videoCount": 4,
+    "createdAt": "2026-12-09T10:00:00.000Z",
+    "updatedAt": "2026-12-09T10:30:00.000Z"
+  }
 }
 ```
 
-### 4.4 Delete Option
-- **Endpoints:**
-  - `DELETE /api/v1/admin/hobbies/:id`
-  - `DELETE /api/v1/admin/interests/:id`
+### 1.4 Delete Collection
+- **Endpoint:** `DELETE /api/v1/favorites/collections/:collectionId`
 - **Payload:** None
 - **Response (`200 OK`):**
 ```json
 {
   "success": true,
-  "message": "Hobby deleted successfully."
+  "message": "Favorite collection deleted successfully."
 }
 ```
+
+### 1.5 List Videos in a Collection
+- **Endpoint:** `GET /api/v1/favorites/collections/:collectionId/videos`
+- **Query Params (optional):** `?page=1&limit=20` *(max 50)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Collection videos retrieved successfully.",
+  "data": {
+    "collection": {
+      "id": "col_01abc",
+      "name": "Christian Songs",
+      "sectionName": "Music",
+      "description": "Sunday choir & worship",
+      "videoCount": 4
+    },
+    "items": [
+      {
+        "id": "vid_123",
+        "title": "Sample Video",
+        "thumbnailUrl": "https://i.ytimg.com/vi/...",
+        "userState": {
+          "watchStatus": "to_watch",
+          "favoriteCollectionIds": ["col_01abc"]
+        }
+      }
+    ],
+    "meta": {
+      "currentPage": 1,
+      "totalPages": 1,
+      "totalItems": 1,
+      "limit": 20,
+      "hasNextPage": false,
+      "hasPrevPage": false
+    }
+  }
+}
+```
+
+### 1.6 Add Video to Single Collection
+- **Endpoint:** `POST /api/v1/favorites/collections/:collectionId/videos`
+- **Payload:**
+```json
+{
+  "videoId": "vid_123"
+}
+```
+- **Response (`201 Created`):**
+```json
+{
+  "success": true,
+  "message": "Video added to collection successfully.",
+  "data": {
+    "collectionId": "col_01abc",
+    "videoId": "vid_123",
+    "favoriteCollectionIds": ["col_01abc"]
+  }
+}
+```
+
+### 1.7 Remove Video from Collection
+- **Endpoint:** `DELETE /api/v1/favorites/collections/:collectionId/videos/:videoId`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Video removed from collection successfully.",
+  "data": {
+    "collectionId": "col_01abc",
+    "videoId": "vid_123",
+    "favoriteCollectionIds": []
+  }
+}
+```
+
+### 1.8 Sync Video Across Multiple Collections (Multi-Checkbox Save)
+- **Endpoint:** `PUT /api/v1/favorites/videos/:videoId/collections` *(alias: `PATCH`)*
+- **Payload:**
+```json
+{
+  "collectionIds": ["col_01abc", "col_02def"]
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Video collections updated successfully.",
+  "data": {
+    "videoId": "vid_123",
+    "favoriteCollectionIds": ["col_01abc", "col_02def"]
+  }
+}
+```
+
+---
+
+## 2. Video Watch Status (`to_watch` / `watched`) *(Auth Required)*
+
+### 2.1 List Videos by Watch Status
+- **Endpoint:** `GET /api/v1/videos/watch-status`
+- **Query Params:** `?status=to_watch&page=1&limit=20` *(`status`: `"to_watch"` [default] or `"watched"`, `limit` max 50)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Watch status videos retrieved successfully.",
+  "data": {
+    "status": "to_watch",
+    "counts": {
+      "toWatchCount": 3,
+      "watchedCount": 8
+    },
+    "items": [
+      {
+        "id": "vid_123",
+        "title": "Sample Video",
+        "watchStatus": "to_watch",
+        "markedToWatchAt": "2026-12-09T11:00:00.000Z",
+        "watchedAt": null,
+        "userState": {
+          "watchStatus": "to_watch",
+          "favoriteCollectionIds": ["col_01abc"]
+        }
+      }
+    ],
+    "meta": {
+      "currentPage": 1,
+      "totalPages": 1,
+      "totalItems": 1,
+      "limit": 20,
+      "hasNextPage": false,
+      "hasPrevPage": false
+    }
+  }
+}
+```
+
+### 2.2 Set / Update Video Watch Status (Manual or Auto-Watched)
+- **Endpoint:** `PUT /api/v1/videos/:id/watch-status` *(alias: `PATCH`)*
+- **Payload:** (`status`: `"to_watch"` or `"watched"`)
+```json
+{
+  "status": "watched"
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Video marked as watched.",
+  "data": {
+    "videoId": "vid_123",
+    "status": "watched",
+    "markedToWatchAt": null,
+    "watchedAt": "2026-12-09T11:15:00.000Z",
+    "counts": {
+      "toWatchCount": 2,
+      "watchedCount": 9
+    }
+  }
+}
+```
+
+### 2.3 Clear Video Watch Status
+- **Endpoint:** `DELETE /api/v1/videos/:id/watch-status`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Watch status cleared successfully.",
+  "data": {
+    "videoId": "vid_123",
+    "status": null,
+    "counts": {
+      "toWatchCount": 2,
+      "watchedCount": 8
+    }
+  }
+}
+```
+
+> **Note:** When authenticated, `GET /api/v1/videos`, `GET /api/v1/videos/featured`, and `GET /api/v1/videos/:id` also include `userState: { watchStatus, favoriteCollectionIds }` on each returned video object.
+
+---
+
+## 3. User-Group Content Approval, Admin Scope Filtering & Audit History
+
+### 3.1 Approve / Reject Content Inside a User-Created Group
+*(Auth Required: `USER` group Owner or Group Admin with `approve_content` or `manage_content` permission)*
+- **Endpoint:** `PATCH /api/v1/groups/:id/content/:contentType/:contentId/review`
+  - `:contentType`: `video` | `document` | `content_page`
+- **Payload:** (`decision`: `"approved"` or `"rejected"`; `rejectionReason`: 5–500 chars required when rejecting)
+```json
+{
+  "decision": "rejected",
+  "rejectionReason": "Please upload the updated PDF slides with source references."
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Group content rejected successfully.",
+  "data": {
+    "groupId": "grp_01abc",
+    "contentType": "document",
+    "contentId": "doc_789",
+    "groupApprovalStatus": "rejected",
+    "approvalScope": "user_group",
+    "reviewedBy": {
+      "id": "usr_owner1",
+      "fullName": "Group Admin"
+    },
+    "reviewedAt": "2026-12-09T11:20:00.000Z",
+    "rejectionReason": "Please upload the updated PDF slides with source references."
+  }
+}
+```
+
+### 3.2 Get Group Approval Audit History
+- **User Group Owner / Authorized Admin Endpoint:** `GET /api/v1/groups/:id/approval-history`
+- **Platform Admin Endpoint:** `GET /api/v1/admin/groups/:id/approval-history`
+- **Query Params (optional):** `?page=1&limit=20&contentType=video`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Group approval history retrieved successfully.",
+  "data": {
+    "items": [
+      {
+        "id": "hist_01",
+        "contentType": "video",
+        "contentId": "vid_123",
+        "contentTitle": "Community Workshop Recording",
+        "scope": "group",
+        "groupId": "grp_01abc",
+        "groupName": "Study Circle",
+        "actor": {
+          "id": "usr_owner1",
+          "fullName": "Asha Nair"
+        },
+        "actorRole": "group_owner",
+        "action": "approved",
+        "previousStatus": "pending",
+        "newStatus": "approved",
+        "reason": null,
+        "createdAt": "2026-12-09T11:20:00.000Z"
+      }
+    ],
+    "meta": {
+      "currentPage": 1,
+      "totalPages": 1,
+      "totalItems": 1,
+      "limit": 20,
+      "hasNextPage": false,
+      "hasPrevPage": false
+    }
+  }
+}
+```
+
+### 3.3 Platform Admin Approval Audit History for a Content Item *(Admin Only)*
+- **Endpoint:** `GET /api/v1/admin/content/:type/:id/approval-history`
+  - `:type`: `video` | `document` | `content_page`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Content approval history retrieved successfully.",
+  "data": [
+    {
+      "id": "hist_01",
+      "contentType": "video",
+      "contentId": "vid_123",
+      "contentTitle": "Community Workshop Recording",
+      "scope": "group",
+      "groupId": "grp_01abc",
+      "groupName": "Study Circle",
+      "actor": {
+        "id": "usr_owner1",
+        "fullName": "Asha Nair"
+      },
+      "actorRole": "group_owner",
+      "action": "approved",
+      "previousStatus": "pending",
+      "newStatus": "approved",
+      "reason": null,
+      "createdAt": "2026-12-09T11:20:00.000Z"
+    }
+  ]
+}
+```
+
+### 3.4 Existing Platform Admin Queue Scope Filter *(Admin Only)*
+Exclusive User-Group submissions (`approval_scope = 'user_group'`) are excluded by default so Platform Admins only review public / Platform-Group items unless requested via `scope`:
+- **Endpoints:**
+  - `GET /api/v1/admin/videos?scope=platform|user_group|all`
+  - `GET /api/v1/admin/pdfs?scope=platform|user_group|all` *(alias: `/api/v1/admin/documents`)*
+  - `GET /api/v1/admin/content-pages?scope=platform|user_group|all`
+- **Group Admin Permission Key:** Add/assign `"approve_content"` in existing group member/invitation endpoints (`POST /api/v1/groups/:id/invitations`, `PATCH /api/v1/groups/:id/members/:userId`).
