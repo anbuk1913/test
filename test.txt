@@ -1,405 +1,156 @@
-## 1. Personalized Favorite Collections *(Auth Required)*
+## 1. List All Categories (Active + Disabled)
+Used by Admin Web to show both enabled and disabled categories (unlike public `GET /api/v1/categories`, which only returns active categories).
 
-### 1.1 List My Collections
-- **Endpoint:** `GET /api/v1/favorites/collections`
-- **Query Params (optional):** `?sectionName=Music`
+- **Endpoint:** `GET /api/v1/admin/categories`
 - **Payload:** None
 - **Response (`200 OK`):**
 ```json
 {
   "success": true,
-  "message": "Favorite collections retrieved successfully.",
+  "message": "Categories retrieved successfully.",
   "data": [
     {
-      "id": "col_01abc",
-      "userId": "usr_01xyz",
-      "name": "Christian Songs",
-      "sectionName": "Music",
-      "description": "Sunday choir & worship",
-      "sortOrder": 1,
-      "videoCount": 4,
-      "createdAt": "2026-12-09T10:00:00.000Z",
-      "updatedAt": "2026-12-09T10:15:00.000Z"
+      "id": "cat_01",
+      "name": "Education",
+      "slug": "education",
+      "description": "Study guides and lectures",
+      "imageUrl": "",
+      "icon": "📚",
+      "isActive": true,
+      "createdAt": "2026-12-01T10:00:00.000Z",
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+    },
+    {
+      "id": "cat_02",
+      "name": "Archived Topic",
+      "slug": "archived-topic",
+      "description": "Legacy category",
+      "imageUrl": "",
+      "icon": "📁",
+      "isActive": false,
+      "createdAt": "2026-12-01T10:00:00.000Z",
+      "updatedAt": "2026-12-08T12:30:00.000Z"
     }
   ]
 }
 ```
 
-### 1.2 Create Collection
-- **Endpoint:** `POST /api/v1/favorites/collections`
-- **Payload:** (`name`: 2–80 chars required; `sectionName`: optional max 80 chars; `description`: optional max 250 chars)
+---
+
+## 2. Add / Create Category
+Called when clicking **Add Category** in [TaxonomyManagementPage.tsx](file:///d:/project1/ContentStream-Admin/src/pages/TaxonomyManagementPage.tsx#L124-L136).
+
+- **Endpoint:** `POST /api/v1/admin/categories`
+- **Request Payload:**
 ```json
 {
-  "name": "Christian Songs",
-  "sectionName": "Music",
-  "description": "Sunday choir & worship"
+  "name": "Science & Tech",
+  "icon": "🔬",
+  "description": "Science videos, PDFs, and guides",
+  "imageUrl": "",
+  "isActive": true
 }
 ```
-- **Response (`201 Created`):**
+  - *Validation:* `name` required (`2–50` chars); `slug` is auto-generated from `name` cleanly on the backend (`science-tech`).
+- **Success Response (`201 Created`):**
 ```json
 {
   "success": true,
-  "message": "Favorite collection created successfully.",
+  "message": "Category created successfully.",
   "data": {
-    "id": "col_01abc",
-    "userId": "usr_01xyz",
-    "name": "Christian Songs",
-    "sectionName": "Music",
-    "description": "Sunday choir & worship",
-    "sortOrder": 1,
-    "videoCount": 0,
-    "createdAt": "2026-12-09T10:00:00.000Z",
-    "updatedAt": "2026-12-09T10:00:00.000Z"
+    "id": "cat_03",
+    "name": "Science & Tech",
+    "slug": "science-tech",
+    "description": "Science videos, PDFs, and guides",
+    "imageUrl": "",
+    "icon": "🔬",
+    "isActive": true,
+    "createdAt": "2026-12-09T14:15:00.000Z",
+    "updatedAt": "2026-12-09T14:15:00.000Z"
   }
 }
 ```
+- **Error Responses:**
+  - `400 Bad Request`: `{ "success": false, "message": "Category name must be between 2 and 50 characters." }`
+  - `409 Conflict`: `{ "success": false, "message": "A category with this name or slug already exists." }`
 
-### 1.3 Rename / Update Collection
-- **Endpoint:** `PATCH /api/v1/favorites/collections/:collectionId` *(alias: `PUT`)*
-- **Payload (all fields optional):**
+---
+
+## 3. Disable / Enable (or Edit) Category
+Called when clicking **Disable** / **Enable** in [TaxonomyManagementPage.tsx](file:///d:/project1/ContentStream-Admin/src/pages/TaxonomyManagementPage.tsx#L389-L391).
+
+- **Endpoint:** `PATCH /api/v1/admin/categories/:id`
+- **Request Payload (Disable):**
 ```json
 {
-  "name": "Gospel & Choir Songs",
-  "sectionName": "Music",
-  "description": "Updated personal note",
-  "sortOrder": 2
+  "isActive": false
 }
 ```
-- **Response (`200 OK`):**
+- **Request Payload (Enable):**
+```json
+{
+  "isActive": true
+}
+```
+- **Request Payload (Optional Edit Fields — any subset):**
+```json
+{
+  "name": "Science & Innovation",
+  "icon": "💡",
+  "description": "Updated description",
+  "imageUrl": "",
+  "isActive": true
+}
+```
+- **Success Response (`200 OK`):**
 ```json
 {
   "success": true,
-  "message": "Favorite collection updated successfully.",
+  "message": "Category updated successfully.",
   "data": {
-    "id": "col_01abc",
-    "userId": "usr_01xyz",
-    "name": "Gospel & Choir Songs",
-    "sectionName": "Music",
-    "description": "Updated personal note",
-    "sortOrder": 2,
-    "videoCount": 4,
-    "createdAt": "2026-12-09T10:00:00.000Z",
-    "updatedAt": "2026-12-09T10:30:00.000Z"
+    "id": "cat_03",
+    "name": "Science & Tech",
+    "slug": "science-tech",
+    "description": "Science videos, PDFs, and guides",
+    "imageUrl": "",
+    "icon": "🔬",
+    "isActive": false,
+    "createdAt": "2026-12-09T14:15:00.000Z",
+    "updatedAt": "2026-12-09T14:20:00.000Z"
   }
 }
 ```
+- **Error Responses:**
+  - `404 Not Found`: `{ "success": false, "message": "Category not found." }`
+  - `409 Conflict`: `{ "success": false, "message": "A category with this name or slug already exists." }`
 
-### 1.4 Delete Collection
-- **Endpoint:** `DELETE /api/v1/favorites/collections/:collectionId`
-- **Payload:** None
-- **Response (`200 OK`):**
+---
+
+## 4. Archive Category
+Called when clicking **Archive** in [TaxonomyManagementPage.tsx](file:///d:/project1/ContentStream-Admin/src/pages/TaxonomyManagementPage.tsx#L392-L394).
+
+- **Endpoint:** `DELETE /api/v1/admin/categories/:id`
+- **Request Payload:** None
+- **Success Response (`200 OK`):**
 ```json
 {
   "success": true,
-  "message": "Favorite collection deleted successfully."
+  "message": "Category deactivated successfully."
 }
 ```
-
-### 1.5 List Videos in a Collection
-- **Endpoint:** `GET /api/v1/favorites/collections/:collectionId/videos`
-- **Query Params (optional):** `?page=1&limit=20` *(max 50)*
-- **Payload:** None
-- **Response (`200 OK`):**
+- **Error Response (`404 Not Found`):**
 ```json
 {
-  "success": true,
-  "message": "Collection videos retrieved successfully.",
-  "data": {
-    "collection": {
-      "id": "col_01abc",
-      "name": "Christian Songs",
-      "sectionName": "Music",
-      "description": "Sunday choir & worship",
-      "videoCount": 4
-    },
-    "items": [
-      {
-        "id": "vid_123",
-        "title": "Sample Video",
-        "thumbnailUrl": "https://i.ytimg.com/vi/...",
-        "userState": {
-          "watchStatus": "to_watch",
-          "favoriteCollectionIds": ["col_01abc"]
-        }
-      }
-    ],
-    "meta": {
-      "currentPage": 1,
-      "totalPages": 1,
-      "totalItems": 1,
-      "limit": 20,
-      "hasNextPage": false,
-      "hasPrevPage": false
-    }
-  }
-}
-```
-
-### 1.6 Add Video to Single Collection
-- **Endpoint:** `POST /api/v1/favorites/collections/:collectionId/videos`
-- **Payload:**
-```json
-{
-  "videoId": "vid_123"
-}
-```
-- **Response (`201 Created`):**
-```json
-{
-  "success": true,
-  "message": "Video added to collection successfully.",
-  "data": {
-    "collectionId": "col_01abc",
-    "videoId": "vid_123",
-    "favoriteCollectionIds": ["col_01abc"]
-  }
-}
-```
-
-### 1.7 Remove Video from Collection
-- **Endpoint:** `DELETE /api/v1/favorites/collections/:collectionId/videos/:videoId`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Video removed from collection successfully.",
-  "data": {
-    "collectionId": "col_01abc",
-    "videoId": "vid_123",
-    "favoriteCollectionIds": []
-  }
-}
-```
-
-### 1.8 Sync Video Across Multiple Collections (Multi-Checkbox Save)
-- **Endpoint:** `PUT /api/v1/favorites/videos/:videoId/collections` *(alias: `PATCH`)*
-- **Payload:**
-```json
-{
-  "collectionIds": ["col_01abc", "col_02def"]
-}
-```
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Video collections updated successfully.",
-  "data": {
-    "videoId": "vid_123",
-    "favoriteCollectionIds": ["col_01abc", "col_02def"]
-  }
+  "success": false,
+  "message": "Category not found."
 }
 ```
 
 ---
 
-## 2. Video Watch Status (`to_watch` / `watched`) *(Auth Required)*
+### Important Implementation Note (Disable vs. Archive Behavior)
+In your current [categoryRepository.ts](file:///d:/project1/ContentStream-Backend/src/repositories/categoryRepository.ts#L247-L255), `deleteCategory` only executes `UPDATE categories SET is_active = 0`, which is identical to calling `PATCH /api/v1/admin/categories/:id` with `{ "isActive": false }` — so an "Archived" category still shows up in `GET /api/v1/admin/categories` labeled `"Inactive"`.
 
-### 2.1 List Videos by Watch Status
-- **Endpoint:** `GET /api/v1/videos/watch-status`
-- **Query Params:** `?status=to_watch&page=1&limit=20` *(`status`: `"to_watch"` [default] or `"watched"`, `limit` max 50)*
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Watch status videos retrieved successfully.",
-  "data": {
-    "status": "to_watch",
-    "counts": {
-      "toWatchCount": 3,
-      "watchedCount": 8
-    },
-    "items": [
-      {
-        "id": "vid_123",
-        "title": "Sample Video",
-        "watchStatus": "to_watch",
-        "markedToWatchAt": "2026-12-09T11:00:00.000Z",
-        "watchedAt": null,
-        "userState": {
-          "watchStatus": "to_watch",
-          "favoriteCollectionIds": ["col_01abc"]
-        }
-      }
-    ],
-    "meta": {
-      "currentPage": 1,
-      "totalPages": 1,
-      "totalItems": 1,
-      "limit": 20,
-      "hasNextPage": false,
-      "hasPrevPage": false
-    }
-  }
-}
-```
+If you want **Disable** and **Archive** to stay distinct on the backend too, add an `is_archived` (and optional `archived_at`) column on `categories` and have `DELETE /api/v1/admin/categories/:id` (or an alias `PATCH /api/v1/admin/categories/:id/archive`) set `is_active = 0, is_archived = 1`, while filtering `WHERE is_archived = 0` in `GET /api/v1/admin/categories` (or returning `isArchived: true/false`).
 
-### 2.2 Set / Update Video Watch Status (Manual or Auto-Watched)
-- **Endpoint:** `PUT /api/v1/videos/:id/watch-status` *(alias: `PATCH`)*
-- **Payload:** (`status`: `"to_watch"` or `"watched"`)
-```json
-{
-  "status": "watched"
-}
-```
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Video marked as watched.",
-  "data": {
-    "videoId": "vid_123",
-    "status": "watched",
-    "markedToWatchAt": null,
-    "watchedAt": "2026-12-09T11:15:00.000Z",
-    "counts": {
-      "toWatchCount": 2,
-      "watchedCount": 9
-    }
-  }
-}
-```
-
-### 2.3 Clear Video Watch Status
-- **Endpoint:** `DELETE /api/v1/videos/:id/watch-status`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Watch status cleared successfully.",
-  "data": {
-    "videoId": "vid_123",
-    "status": null,
-    "counts": {
-      "toWatchCount": 2,
-      "watchedCount": 8
-    }
-  }
-}
-```
-
-> **Note:** When authenticated, `GET /api/v1/videos`, `GET /api/v1/videos/featured`, and `GET /api/v1/videos/:id` also include `userState: { watchStatus, favoriteCollectionIds }` on each returned video object.
-
----
-
-## 3. User-Group Content Approval, Admin Scope Filtering & Audit History
-
-### 3.1 Approve / Reject Content Inside a User-Created Group
-*(Auth Required: `USER` group Owner or Group Admin with `approve_content` or `manage_content` permission)*
-- **Endpoint:** `PATCH /api/v1/groups/:id/content/:contentType/:contentId/review`
-  - `:contentType`: `video` | `document` | `content_page`
-- **Payload:** (`decision`: `"approved"` or `"rejected"`; `rejectionReason`: 5–500 chars required when rejecting)
-```json
-{
-  "decision": "rejected",
-  "rejectionReason": "Please upload the updated PDF slides with source references."
-}
-```
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Group content rejected successfully.",
-  "data": {
-    "groupId": "grp_01abc",
-    "contentType": "document",
-    "contentId": "doc_789",
-    "groupApprovalStatus": "rejected",
-    "approvalScope": "user_group",
-    "reviewedBy": {
-      "id": "usr_owner1",
-      "fullName": "Group Admin"
-    },
-    "reviewedAt": "2026-12-09T11:20:00.000Z",
-    "rejectionReason": "Please upload the updated PDF slides with source references."
-  }
-}
-```
-
-### 3.2 Get Group Approval Audit History
-- **User Group Owner / Authorized Admin Endpoint:** `GET /api/v1/groups/:id/approval-history`
-- **Platform Admin Endpoint:** `GET /api/v1/admin/groups/:id/approval-history`
-- **Query Params (optional):** `?page=1&limit=20&contentType=video`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Group approval history retrieved successfully.",
-  "data": {
-    "items": [
-      {
-        "id": "hist_01",
-        "contentType": "video",
-        "contentId": "vid_123",
-        "contentTitle": "Community Workshop Recording",
-        "scope": "group",
-        "groupId": "grp_01abc",
-        "groupName": "Study Circle",
-        "actor": {
-          "id": "usr_owner1",
-          "fullName": "Asha Nair"
-        },
-        "actorRole": "group_owner",
-        "action": "approved",
-        "previousStatus": "pending",
-        "newStatus": "approved",
-        "reason": null,
-        "createdAt": "2026-12-09T11:20:00.000Z"
-      }
-    ],
-    "meta": {
-      "currentPage": 1,
-      "totalPages": 1,
-      "totalItems": 1,
-      "limit": 20,
-      "hasNextPage": false,
-      "hasPrevPage": false
-    }
-  }
-}
-```
-
-### 3.3 Platform Admin Approval Audit History for a Content Item *(Admin Only)*
-- **Endpoint:** `GET /api/v1/admin/content/:type/:id/approval-history`
-  - `:type`: `video` | `document` | `content_page`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Content approval history retrieved successfully.",
-  "data": [
-    {
-      "id": "hist_01",
-      "contentType": "video",
-      "contentId": "vid_123",
-      "contentTitle": "Community Workshop Recording",
-      "scope": "group",
-      "groupId": "grp_01abc",
-      "groupName": "Study Circle",
-      "actor": {
-        "id": "usr_owner1",
-        "fullName": "Asha Nair"
-      },
-      "actorRole": "group_owner",
-      "action": "approved",
-      "previousStatus": "pending",
-      "newStatus": "approved",
-      "reason": null,
-      "createdAt": "2026-12-09T11:20:00.000Z"
-    }
-  ]
-}
-```
-
-### 3.4 Existing Platform Admin Queue Scope Filter *(Admin Only)*
-Exclusive User-Group submissions (`approval_scope = 'user_group'`) are excluded by default so Platform Admins only review public / Platform-Group items unless requested via `scope`:
-- **Endpoints:**
-  - `GET /api/v1/admin/videos?scope=platform|user_group|all`
-  - `GET /api/v1/admin/pdfs?scope=platform|user_group|all` *(alias: `/api/v1/admin/documents`)*
-  - `GET /api/v1/admin/content-pages?scope=platform|user_group|all`
-- **Group Admin Permission Key:** Add/assign `"approve_content"` in existing group member/invitation endpoints (`POST /api/v1/groups/:id/invitations`, `PATCH /api/v1/groups/:id/members/:userId`).
+*(Common auth errors across all 4 endpoints: `401 Unauthorized` when missing/invalid JWT, `403 Forbidden` when user role is not `admin`.)*
