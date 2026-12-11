@@ -1,7 +1,372 @@
-Get panra api :
+## 1. Office YouTube Channel OAuth APIs
 
-http://localhost:8080/api/fhirbatch/customer/{customeruserinfoid} 
+### 1.1 Get YouTube Connection Status (Authenticated User)
+- **Endpoint:** `GET /api/v1/youtube/status`
+- **Auth:** `Bearer <token>`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "YouTube channel connection status retrieved.",
+  "data": {
+    "configured": true,
+    "connected": true,
+    "redirectUri": "https://devapi.merasaath.com/api/v1/youtube/oauth/callback",
+    "requiredScopes": [
+      "https://www.googleapis.com/auth/youtube.upload",
+      "https://www.googleapis.com/auth/youtube.readonly",
+      "https://www.googleapis.com/auth/youtube.force-ssl"
+    ],
+    "hasUploadScope": true,
+    "hasUpdateScope": true,
+    "connection": {
+      "id": "67a1b2c3d4e5f60718293a01",
+      "channelId": "UCxxxxxxxxxxxxxxxxxxxxxx",
+      "channelTitle": "Merasathi Official Channel",
+      "channelHandle": "@merasathiofficial",
+      "channelThumbnailUrl": "https://yt3.ggpht.com/...",
+      "googleAccountEmail": "office-channel@merasaath.com",
+      "grantedScopes": [
+        "https://www.googleapis.com/auth/youtube.upload",
+        "https://www.googleapis.com/auth/youtube.readonly",
+        "https://www.googleapis.com/auth/youtube.force-ssl"
+      ],
+      "status": "connected",
+      "lastVerifiedAt": "2026-12-11T12:00:00.000Z",
+      "disconnectedAt": null,
+      "updatedAt": "2026-12-11T12:00:00.000Z"
+    }
+  }
+}
+```
 
-http://localhost:8080/api/fhirbatch/batch/{fhirbatchid} 
+### 1.2 Get Admin YouTube OAuth Status
+- **Endpoint:** `GET /api/v1/youtube/oauth/status`
+- **Auth:** `Bearer <admin-token>`
+- **Payload:** None
+- **Response (`200 OK`):** Same payload structure as `GET /api/v1/youtube/status`.
 
-http://localhost:8080/api/fhirbatch/{fhirbatchid}/{customeruserinfoid}
+### 1.3 Generate Google OAuth Authorization URL (Admin)
+- **Endpoint:** `GET /api/v1/youtube/oauth/url`
+- **Auth:** `Bearer <admin-token>`
+- **Query Params (Optional):** `redirectUri=<uri>`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Google OAuth authorization URL generated.",
+  "data": {
+    "authUrl": "https://accounts.google.com/o/oauth2/auth?client_id=...&redirect_uri=...&response_type=code&scope=...&access_type=offline&prompt=consent+select_account&state=...",
+    "redirectUri": "https://devapi.merasaath.com/api/v1/youtube/oauth/callback",
+    "expiresAt": "2026-12-11T12:15:00.000Z",
+    "scopes": [
+      "https://www.googleapis.com/auth/youtube.upload",
+      "https://www.googleapis.com/auth/youtube.readonly",
+      "https://www.googleapis.com/auth/youtube.force-ssl"
+    ]
+  }
+}
+```
+
+### 1.4 Handle Google OAuth Callback
+- **Endpoint:** `GET /api/v1/youtube/oauth/callback`
+- **Auth:** CSRF `state` token validated in DB (no Bearer header required on browser redirect)
+- **Query Params:** `code=<oauth-code>&state=<csrf-state>` *(optional `webRedirect=<url>`)*
+- **Payload:** None
+- **Response (`200 OK` when `Accept: application/json`; renders HTML or redirects otherwise):**
+```json
+{
+  "success": true,
+  "message": "Official office YouTube channel connected successfully.",
+  "data": {
+    "channelId": "UCxxxxxxxxxxxxxxxxxxxxxx",
+    "channelTitle": "Merasathi Official Channel",
+    "channelHandle": "@merasathiofficial",
+    "channelThumbnailUrl": "https://yt3.ggpht.com/...",
+    "googleAccountEmail": "office-channel@merasaath.com",
+    "grantedScopes": [
+      "https://www.googleapis.com/auth/youtube.upload",
+      "https://www.googleapis.com/auth/youtube.readonly",
+      "https://www.googleapis.com/auth/youtube.force-ssl"
+    ],
+    "connectedAt": "2026-12-11T12:00:00.000Z"
+  }
+}
+```
+
+### 1.5 Verify Connected Office YouTube Channel (Admin)
+- **Endpoint:** `POST /api/v1/youtube/oauth/verify`
+- **Auth:** `Bearer <admin-token>`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Office YouTube channel verified successfully.",
+  "data": { "...YouTubeConnectionStatus object..." }
+}
+```
+
+### 1.6 Disconnect Office YouTube Channel (Admin)
+- **Endpoints:** `POST /api/v1/youtube/oauth/disconnect` *(or `DELETE /api/v1/youtube/oauth/disconnect`)*
+- **Auth:** `Bearer <admin-token>`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Office YouTube channel disconnected successfully.",
+  "data": {
+    "configured": true,
+    "connected": false,
+    "connection": { "status": "disconnected", "disconnectedAt": "2026-12-11T12:10:00.000Z" }
+  }
+}
+```
+
+---
+
+## 2. Device Video Upload & Upload History APIs
+
+### 2.1 Upload Video File from Device
+- **Endpoint:** `POST /api/v1/youtube/uploads`
+- **Auth:** `Bearer <token>` *(roles: `user`, `contributor`, `content_writer`)*
+- **Payload (`multipart/form-data`):**
+  - `video` *(File, required)*: Video file (`.mp4`, `.mov`, `.m4v`, `.webm`, `.mkv`, `.avi`, `.3gp`, `.mpeg`, max `512` MB)
+  - `title` *(String, required, 3–200 chars)*: `"Algebra Lesson 1"`
+  - `categoryId` *(String, required)*: `"67a1b2c3d4e5f60718293a4b"`
+  - `subCategoryId` *(String, required)*: `"67a1b2c3d4e5f60718293a4c"`
+  - `description` *(String, optional, max 2000 chars)*
+  - `language` *(String, optional)*: `"en"`
+  - `tags` *(JSON string or comma-separated IDs/names, optional)*: `["tag_id_1"]`
+  - `topicIds` *(JSON string or array, optional)*: `["topic_id_1"]`
+  - `isKidsContent` *(String/Boolean, optional)*: `"false"`
+  - `visibility` *(String, optional)*: `"public"` | `"group"`
+  - `isPublic` *(String/Boolean, optional)*: `"true"` | `"false"`
+  - `groupId` / `groupIds` *(String / JSON array, required when `isPublic=false`)*: `["grp_123"]`
+  - `youtubeCategoryId` *(String, optional)*: `"27"`
+  - `requestedPrivacyStatus` *(String, optional)*: `"private"` | `"unlisted"` | `"public"`
+- **Response (`202 Accepted`):**
+```json
+{
+  "success": true,
+  "message": "Video received and queued for upload to the official YouTube channel as a Private draft.",
+  "data": {
+    "video": {
+      "id": "67a1b2c3d4e5f60718293b01",
+      "title": "Algebra Lesson 1",
+      "sourceType": "device_upload",
+      "youtubePrivacyStatus": "private",
+      "youtubeCategoryId": "27",
+      "uploadStatus": "queued",
+      "status": "pending",
+      "visibility": "public",
+      "isPublic": true,
+      "approvalScope": "platform"
+    },
+    "uploadJob": {
+      "id": "67a1b2c3d4e5f60718293c01",
+      "videoId": "67a1b2c3d4e5f60718293b01",
+      "uploaderId": "67a1b2c3d4e5f60718293u01",
+      "groupId": null,
+      "originalFileName": "algebra.mp4",
+      "mimeType": "video/mp4",
+      "fileSize": 15728640,
+      "fileSha256": "a3f4...",
+      "youtubeCategoryId": "27",
+      "requestedPrivacyStatus": "public",
+      "actualPrivacyStatus": "private",
+      "bytesUploaded": 0,
+      "progressPercent": 0,
+      "status": "queued",
+      "attemptCount": 0,
+      "lastError": null,
+      "youtubeVideoId": null,
+      "youtubeUrl": null,
+      "createdAt": "2026-12-11T12:00:00.000Z"
+    }
+  }
+}
+```
+  - *Errors:* `400` validation failure, `409` duplicate file SHA-256 already uploaded, `503` office YouTube channel not connected.
+
+### 2.2 Get Upload Job Status & Progress
+- **Endpoint:** `GET /api/v1/youtube/uploads/:jobId`
+- **Auth:** `Bearer <token>` *(uploader, group admin for group video, or platform admin)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Upload job status retrieved.",
+  "data": {
+    "id": "67a1b2c3d4e5f60718293c01",
+    "videoId": "67a1b2c3d4e5f60718293b01",
+    "originalFileName": "algebra.mp4",
+    "fileSize": 15728640,
+    "bytesUploaded": 15728640,
+    "progressPercent": 100,
+    "status": "uploaded",
+    "actualPrivacyStatus": "private",
+    "youtubeVideoId": "dQw4w9WgXcQ",
+    "youtubeUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "videoTitle": "Algebra Lesson 1",
+    "videoStatus": "pending",
+    "completedAt": "2026-12-11T12:01:20.000Z"
+  }
+}
+```
+
+### 2.3 List Upload History
+- **Endpoint:** `GET /api/v1/youtube/uploads`
+- **Auth:** `Bearer <token>`
+- **Query Params (Optional):** `page=1`, `limit=20`, `status=queued|uploading|uploaded|failed|cancelled`, `scope=all` *(admin only)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Video upload history retrieved.",
+  "data": {
+    "items": [
+      {
+        "id": "67a1b2c3d4e5f60718293c01",
+        "videoId": "67a1b2c3d4e5f60718293b01",
+        "videoTitle": "Algebra Lesson 1",
+        "originalFileName": "algebra.mp4",
+        "fileSize": 15728640,
+        "status": "uploaded",
+        "progressPercent": 100,
+        "actualPrivacyStatus": "private",
+        "videoStatus": "pending",
+        "youtubeVideoId": "dQw4w9WgXcQ",
+        "youtubeUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        "categoryName": "Education",
+        "createdAt": "2026-12-11T12:00:00.000Z"
+      }
+    ],
+    "meta": {
+      "currentPage": 1,
+      "totalPages": 1,
+      "totalItems": 1,
+      "limit": 20,
+      "hasNextPage": false,
+      "hasPrevPage": false
+    }
+  }
+}
+```
+
+### 2.4 Retry Failed Upload Job
+- **Endpoint:** `POST /api/v1/youtube/uploads/:jobId/retry`
+- **Auth:** `Bearer <token>` *(uploader, group admin, or platform admin)*
+- **Payload:** None
+- **Response (`202 Accepted`):**
+```json
+{
+  "success": true,
+  "message": "Video upload retry initiated.",
+  "data": { "...YouTubeUploadJob object..." }
+}
+```
+  - *Errors:* `410 Gone` if temporary server video file is no longer available.
+
+---
+
+## 3. Moderation & YouTube Visibility APIs
+
+### 3.1 Approve / Reject Video (Platform Admin)
+- **Endpoints:** `PATCH /api/v1/admin/videos/:id/review` *(or `PATCH /api/v1/admin/videos/:id/approve`)*
+- **Auth:** `Bearer <admin-token>`
+- **Payload (Approve with explicit YouTube privacy):**
+```json
+{
+  "status": "approved",
+  "youtubePrivacyStatus": "public"
+}
+```
+- **Payload (Reject):**
+```json
+{
+  "status": "rejected",
+  "rejectionReason": "Audio quality is too low for publication."
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Video approved and published successfully.",
+  "data": {
+    "id": "67a1b2c3d4e5f60718293b01",
+    "status": "published",
+    "sourceType": "device_upload",
+    "uploadStatus": "uploaded",
+    "youtubePrivacyStatus": "public",
+    "youtubeVideoId": "dQw4w9WgXcQ",
+    "youtubeUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+  }
+}
+```
+  - *Errors:* `400` if `uploadStatus !== "uploaded"` on a device upload.
+
+### 3.2 Approve / Reject Group Video (Group Owner / Admin)
+- **Endpoint:** `PATCH /api/v1/groups/:id/content/video/:contentId/review`
+- **Auth:** `Bearer <group-owner-or-admin-token>`
+- **Payload:**
+```json
+{
+  "decision": "approved",
+  "youtubePrivacyStatus": "unlisted"
+}
+```
+  - *Note:* Group moderators may only pass `"private"` or `"unlisted"` (`403` if `"public"` is sent).
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Group content approved successfully.",
+  "data": {
+    "groupId": "grp_123",
+    "contentType": "video",
+    "contentId": "67a1b2c3d4e5f60718293b01",
+    "groupApprovalStatus": "approved",
+    "approvalScope": "user_group",
+    "reviewedBy": {
+      "id": "usr_admin",
+      "fullName": "Group Admin"
+    },
+    "reviewedAt": "2026-12-11T12:05:00.000Z",
+    "rejectionReason": null
+  }
+}
+```
+
+### 3.3 Update YouTube Privacy / Metadata Explicitly
+- **Endpoint:** `PATCH /api/v1/youtube/videos/:videoId/visibility`
+- **Auth:** `Bearer <admin-token>` *(or Group Owner/Admin for `user_group` videos; only `"private"`/`"unlisted"` allowed for group moderators)*
+- **Payload:**
+```json
+{
+  "privacyStatus": "unlisted",
+  "title": "Updated Video Title",
+  "description": "Updated description",
+  "tags": ["education", "algebra"],
+  "youtubeCategoryId": "27"
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "YouTube video visibility updated successfully.",
+  "data": {
+    "videoId": "67a1b2c3d4e5f60718293b01",
+    "youtubeVideoId": "dQw4w9WgXcQ",
+    "youtubePrivacyStatus": "unlisted",
+    "securityNotice": "Unlisted YouTube videos can still be viewed by anyone who has the YouTube link outside Merasathi group membership."
+  }
+}
+```
