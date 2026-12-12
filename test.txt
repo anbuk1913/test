@@ -1,9 +1,4 @@
-{{base_url}}/youtube/uploads
-
-
-"success": false,
-    "code": "YOUTUBE_NOT_CONNECTED",
-    "message": "The office YouTube channel is not connected. A platform admin must connect it first.",
-    "errors": null,
-    "requestId": "90d169b9-561f-4538-b2a2-1f0d50a8a42f"
+{
+    "success": false,
+    "message": "Cannot add or update a child row: a foreign key constraint fails (`pcm_chat`.`user_info`, CONSTRAINT `user_info_ibfk_2` FOREIGN KEY (`applicationId`) REFERENCES `applications` (`id`) ON UPDATE CASCADE)"
 }
