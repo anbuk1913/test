@@ -1,4 +1,492 @@
+MeraSaath Admin will create different Group Type templates such as Church, Community, School Band, PTA Board, and Bikers. Each template will define its own relevant information fields. When a user selects a Group Type in the mobile app, the app will dynamically display the corresponding fields for creating, viewing, and managing that group. Common group information will be stored in the groups table, while type-specific information will be stored in its dedicated extension table
+
+
+
+
+## 1. Group Type Catalog APIs (Mobile & App)
+
+### 1.1 List Active Group Types (Public / Optional Auth)
+- **Endpoint:** `GET /api/v1/group-types`
+- **Auth:** Optional (`Bearer <token>`)
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
 {
-    "success": false,
-    "message": "Cannot add or update a child row: a foreign key constraint fails (`pcm_chat`.`user_info`, CONSTRAINT `user_info_ibfk_2` FOREIGN KEY (`applicationId`) REFERENCES `applications` (`id`) ON UPDATE CASCADE)"
+  "success": true,
+  "message": "Group types retrieved successfully.",
+  "data": [
+    {
+      "groupTypeId": 1,
+      "code": "USER",
+      "name": "User Group",
+      "description": "General user-created private community group",
+      "extensionTable": null,
+      "attributeSchema": null,
+      "allowsUserCreation": true,
+      "requiresPlatformScope": false,
+      "isActive": true,
+      "sortOrder": 1
+    },
+    {
+      "groupTypeId": 3,
+      "code": "CHURCH",
+      "name": "Church",
+      "description": "Church fellowship, parish, or congregation group",
+      "extensionTable": "church_groups",
+      "attributeSchema": [
+        { "key": "denomination", "label": "Denomination", "type": "text", "placeholder": "e.g. Catholic, CSI, Orthodox" },
+        { "key": "pastorLeaderName", "label": "Pastor / Leader Name", "type": "text", "placeholder": "Pastor or vicar name" },
+        { "key": "city", "label": "City", "type": "text", "placeholder": "City" }
+      ],
+      "allowsUserCreation": true,
+      "requiresPlatformScope": false,
+      "isActive": true,
+      "sortOrder": 3
+    },
+    {
+      "groupTypeId": 6,
+      "code": "BIKERS",
+      "name": "Bikers Club",
+      "description": "Motorcycle riders, chapters, and ride coordination groups",
+      "extensionTable": "bikers_groups",
+      "attributeSchema": [
+        { "key": "chapterName", "label": "Club / Chapter Name", "type": "text" },
+        { "key": "ridingStyle", "label": "Riding Category / Style", "type": "text" },
+        { "key": "minEngineCc", "label": "Minimum Engine CC", "type": "number" },
+        { "key": "homeCity", "label": "Riding Location (City)", "type": "text" }
+      ],
+      "allowsUserCreation": true,
+      "requiresPlatformScope": false,
+      "isActive": true,
+      "sortOrder": 6
+    }
+  ]
 }
+```
+
+### 1.2 List Active Group Types (Authenticated Alias)
+- **Endpoint:** `GET /api/v1/groups/types`
+- **Auth:** `Bearer <token>` (Required — returns `401` without token)
+- **Payload:** None
+- **Response (`200 OK`):** Same shape as `GET /api/v1/group-types`.
+
+---
+
+## 2. Admin Group Type Management APIs (`Bearer <admin-token>`)
+
+### 2.1 List All Group Types (Including Inactive)
+- **Endpoint:** `GET /api/v1/admin/group-types?includeInactive=true`
+- **Auth:** `Bearer <admin-token>`
+- **Payload:** None
+- **Response (`200 OK`):** Array of `GroupTypeCatalogItem` objects including disabled types (`"isActive": false`).
+
+### 2.2 Create Custom Group Type
+- **Endpoint:** `POST /api/v1/admin/group-types`
+- **Auth:** `Bearer <admin-token>`
+- **Payload:**
+```json
+{
+  "code": "KERALA_ASSOCIATION",
+  "name": "Kerala Association",
+  "description": "Regional Kerala cultural and community groups",
+  "extensionTable": "community_groups",
+  "allowsUserCreation": true,
+  "requiresPlatformScope": false,
+  "sortOrder": 11
+}
+```
+  - *Errors:* `400` if `code` or `name` missing.
+- **Response (`201 Created`):**
+```json
+{
+  "success": true,
+  "message": "Group type created successfully.",
+  "data": {
+    "groupTypeId": 11,
+    "code": "KERALA_ASSOCIATION",
+    "name": "Kerala Association",
+    "description": "Regional Kerala cultural and community groups",
+    "extensionTable": "community_groups",
+    "attributeSchema": [
+      { "key": "communityCategory", "label": "Community Category", "type": "text" },
+      { "key": "regionOrChapter", "label": "Location / Region / Chapter", "type": "text" },
+      { "key": "coordinatorName", "label": "Coordinator / Official Name", "type": "text" }
+    ],
+    "allowsUserCreation": true,
+    "requiresPlatformScope": false,
+    "isActive": true,
+    "sortOrder": 11
+  }
+}
+```
+
+### 2.3 Update / Enable / Disable Group Type
+- **Endpoint:** `PATCH /api/v1/admin/group-types/:typeId`
+- **Auth:** `Bearer <admin-token>`
+- **Payload (any subset):**
+```json
+{
+  "name": "Kerala Cultural Association",
+  "description": "Updated description",
+  "extensionTable": "community_groups",
+  "allowsUserCreation": true,
+  "requiresPlatformScope": false,
+  "isActive": false,
+  "sortOrder": 5
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Group type updated successfully.",
+  "data": {
+    "groupTypeId": 11,
+    "code": "KERALA_CULTURAL_ASSOCIATION",
+    "name": "Kerala Cultural Association",
+    "description": "Updated description",
+    "extensionTable": "community_groups",
+    "attributeSchema": [ "..." ],
+    "allowsUserCreation": true,
+    "requiresPlatformScope": false,
+    "isActive": false,
+    "sortOrder": 5
+  }
+}
+```
+
+---
+
+## 3. Mobile / User Group Type-Based APIs (`Bearer <user-token>`)
+
+### 3.1 List My Groups (Filtered by Group Type & Search)
+- **Endpoints:**
+  - `GET /api/v1/groups?groupTypeId=3&search=Grace`
+  - `GET /api/v1/groups/my-groups?groupTypeId=3&search=Grace` *(alias)*
+- **Auth:** `Bearer <user-token>`
+- **Query Params (Optional):** `groupTypeId`, `search`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Private groups retrieved successfully.",
+  "data": [
+    {
+      "id": "b6b8e84a-1111-4444-8888-222233334444",
+      "name": "Grace Church",
+      "description": "Sunday parish updates",
+      "imageUrl": null,
+      "groupTypeId": 3,
+      "groupType": "USER",
+      "groupTypeCode": "CHURCH",
+      "groupTypeName": "Church",
+      "managementScope": "USER",
+      "joinPolicy": "OPEN",
+      "extensionData": {
+        "denomination": "CSI",
+        "pastorLeaderName": "Rev. Thomas",
+        "address": null,
+        "city": "Kochi",
+        "stateProvince": null,
+        "country": null,
+        "contactEmail": null,
+        "contactPhone": null,
+        "websiteUrl": null
+      },
+      "ownerId": "usr_123",
+      "ownerName": "John Doe",
+      "isActive": true,
+      "memberCount": 12,
+      "isMember": true,
+      "myRoleId": 1,
+      "myRole": "owner",
+      "unreadCount": 0,
+      "lastMessage": null,
+      "createdAt": "2026-12-12T10:00:00.000Z",
+      "updatedAt": "2026-12-12T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+### 3.2 List Discoverable / Platform Groups (Filtered by Group Type & Search)
+- **Endpoint:** `GET /api/v1/groups/platform?groupTypeId=6&search=Riders`
+- **Auth:** `Bearer <user-token>`
+- **Query Params (Optional):** `groupTypeId`, `search`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Platform groups retrieved successfully.",
+  "data": [
+    {
+      "id": "c8c9f95b-2222-4444-8888-555566667777",
+      "name": "Coastal Riders",
+      "description": "Weekend touring rides",
+      "groupTypeId": 6,
+      "groupType": "USER",
+      "groupTypeCode": "BIKERS",
+      "groupTypeName": "Bikers Club",
+      "managementScope": "USER",
+      "joinPolicy": "OPEN",
+      "extensionData": {
+        "chapterName": "Kerala Coast Chapter",
+        "ridingStyle": "Touring",
+        "minEngineCc": 350,
+        "homeCity": "Kerala Coast",
+        "meetPoint": null,
+        "rideCaptainName": null,
+        "safetyRules": null
+      },
+      "memberCount": 28,
+      "isMember": false,
+      "myJoinRequestStatus": null,
+      "createdAt": "2026-12-12T10:00:00.000Z",
+      "updatedAt": "2026-12-12T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+### 3.3 Create Group with Type-Specific Extension Data
+- **Endpoint:** `POST /api/v1/groups`
+- **Auth:** `Bearer <user-token>` *(email-verified users)*
+- **Payload (example for Bikers Club / Share Haven Customers / Dance Class):**
+```json
+{
+  "name": "Natya Studio",
+  "description": "Classical & folk choreography batch",
+  "groupTypeId": 7,
+  "groupType": "DANCE_CLASS",
+  "managementScope": "USER",
+  "joinPolicy": "REQUEST_APPROVAL",
+  "extensionData": {
+    "danceStyles": ["Bharatanatyam", "Folk"],
+    "skillLevel": "all_levels",
+    "instructorName": "Meera Nair",
+    "studioAddress": "Adyar, Chennai",
+    "ageGroup": "All Ages",
+    "feeSummary": "Sat 10 AM"
+  }
+}
+```
+  - *Errors:* `422` if `groupTypeId` is missing, inactive (`isActive = false`), or `allowsUserCreation = false` (`PLATFORM` group type `2`).
+- **Response (`201 Created`):**
+```json
+{
+  "success": true,
+  "message": "Private group created successfully.",
+  "data": {
+    "id": "d1a2b3c4-3333-4444-8888-999900001111",
+    "name": "Natya Studio",
+    "description": "Classical & folk choreography batch",
+    "groupTypeId": 7,
+    "groupTypeCode": "DANCE_CLASS",
+    "groupTypeName": "Dance Class",
+    "managementScope": "USER",
+    "joinPolicy": "REQUEST_APPROVAL",
+    "extensionData": {
+      "danceStyles": ["Bharatanatyam", "Folk"],
+      "skillLevel": "all_levels",
+      "instructorName": "Meera Nair",
+      "studioAddress": "Adyar, Chennai",
+      "ageGroup": "All Ages",
+      "feeSummary": "Sat 10 AM"
+    },
+    "ownerId": "usr_123",
+    "memberCount": 1,
+    "isMember": true,
+    "myRoleId": 1,
+    "myRole": "owner",
+    "createdAt": "2026-12-12T10:05:00.000Z",
+    "updatedAt": "2026-12-12T10:05:00.000Z"
+  }
+}
+```
+
+### 3.4 Get Group Details (Includes Common Info, `extensionData`, Members)
+- **Endpoint:** `GET /api/v1/groups/:id`
+- **Auth:** `Bearer <user-token>` *(must be active member, or admin)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Private group retrieved successfully.",
+  "data": {
+    "id": "b6b8e84a-1111-4444-8888-222233334444",
+    "name": "Grace Church",
+    "description": "Sunday parish updates",
+    "groupTypeId": 3,
+    "groupTypeCode": "CHURCH",
+    "groupTypeName": "Church",
+    "managementScope": "USER",
+    "joinPolicy": "OPEN",
+    "extensionData": {
+      "denomination": "CSI",
+      "pastorLeaderName": "Rev. Thomas",
+      "city": "Kochi"
+    },
+    "ownerId": "usr_123",
+    "memberCount": 12,
+    "members": [
+      {
+        "userId": "usr_123",
+        "fullName": "John Doe",
+        "email": "john@example.com",
+        "role": "owner",
+        "roleId": 1
+      }
+    ],
+    "unreadCount": 0,
+    "createdAt": "2026-12-12T10:00:00.000Z",
+    "updatedAt": "2026-12-12T10:00:00.000Z"
+  }
+}
+```
+
+### 3.5 Update Group & Type-Specific Extension Info
+- **Endpoints:**
+  - `PUT /api/v1/groups/:id`
+  - `PATCH /api/v1/groups/:id`
+- **Auth:** `Bearer <user-token>` *(owner or group admin with `edit_group_info` permission)*
+- **Payload:**
+```json
+{
+  "name": "Grace Church Parish",
+  "description": "Updated congregation details",
+  "joinPolicy": "REQUEST_APPROVAL",
+  "extensionData": {
+    "denomination": "CSI",
+    "pastorLeaderName": "Rev. Paul Thomas",
+    "city": "Ernakulam"
+  }
+}
+```
+  - *Errors:* `422` if `groupTypeId` is sent with a value different from the group's existing `groupTypeId` (`"Group type cannot be changed after creation."`).
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Private group updated successfully.",
+  "data": {
+    "id": "b6b8e84a-1111-4444-8888-222233334444",
+    "name": "Grace Church Parish",
+    "description": "Updated congregation details",
+    "groupTypeId": 3,
+    "groupTypeCode": "CHURCH",
+    "groupTypeName": "Church",
+    "joinPolicy": "REQUEST_APPROVAL",
+    "extensionData": {
+      "denomination": "CSI",
+      "pastorLeaderName": "Rev. Paul Thomas",
+      "city": "Ernakulam"
+    }
+  }
+}
+```
+
+---
+
+## 4. Admin Group Management APIs (`Bearer <admin-token>`)
+
+### 4.1 List All Groups (Filtered by Domain Group Type, Scope, Search)
+- **Endpoint:** `GET /api/v1/admin/groups?groupTypeId=8&managementScope=PLATFORM&search=Share%20Haven&page=1&limit=20`
+- **Auth:** `Bearer <admin-token>`
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Admin groups retrieved successfully.",
+  "data": {
+    "items": [
+      {
+        "id": "e5f6a7b8-4444-4444-8888-000011112222",
+        "name": "Share Haven Groomers",
+        "groupTypeId": 8,
+        "groupTypeCode": "SHARE_HAVEN_GROOMERS",
+        "groupTypeName": "Share Haven Groomers",
+        "managementScope": "PLATFORM",
+        "joinPolicy": "REQUEST_APPROVAL",
+        "extensionData": {
+          "businessOrSalonName": "Share Haven Studio",
+          "serviceSpecialties": ["Bath", "Full Groom"],
+          "petTypes": ["Dogs", "Cats"],
+          "serviceCity": "Austin"
+        },
+        "isActive": true,
+        "memberCount": 5
+      }
+    ],
+    "meta": {
+      "currentPage": 1,
+      "limit": 20,
+      "totalItems": 1,
+      "totalPages": 1
+    }
+  }
+}
+```
+
+### 4.2 Admin Create Group (Platform or Any Domain Type)
+- **Endpoint:** `POST /api/v1/admin/groups`
+- **Auth:** `Bearer <admin-token>`
+- **Payload:**
+```json
+{
+  "name": "Share Haven Groomers",
+  "description": "Official pet grooming network",
+  "groupTypeId": 8,
+  "groupType": "SHARE_HAVEN_GROOMERS",
+  "managementScope": "PLATFORM",
+  "joinPolicy": "REQUEST_APPROVAL",
+  "extensionData": {
+    "businessOrSalonName": "Share Haven Studio",
+    "serviceSpecialties": ["Bath", "Full Groom"],
+    "petTypes": ["Dogs", "Cats"],
+    "serviceCity": "Austin",
+    "serviceAreaRadiusKm": 25
+  }
+}
+```
+- **Response (`201 Created`):**
+```json
+{
+  "success": true,
+  "message": "Platform group created successfully.",
+  "data": {
+    "id": "e5f6a7b8-4444-4444-8888-000011112222",
+    "name": "Share Haven Groomers",
+    "groupTypeId": 8,
+    "groupTypeCode": "SHARE_HAVEN_GROOMERS",
+    "groupTypeName": "Share Haven Groomers",
+    "managementScope": "PLATFORM",
+    "joinPolicy": "REQUEST_APPROVAL",
+    "extensionData": {
+      "businessOrSalonName": "Share Haven Studio",
+      "serviceSpecialties": ["Bath", "Full Groom"],
+      "petTypes": ["Dogs", "Cats"],
+      "serviceCity": "Austin",
+      "serviceAreaRadiusKm": 25
+    }
+  }
+}
+```
+
+### 4.3 Admin Get & Update Group
+- **Endpoints:**
+  - `GET /api/v1/admin/groups/:id`
+  - `PUT /api/v1/admin/groups/:id`
+  - `PATCH /api/v1/admin/groups/:id`
+- **Auth:** `Bearer <admin-token>`
+- **Update Payload:** Same fields as `PUT /api/v1/groups/:id` plus optional `"isActive": true|false` (`422` if attempting to alter `groupTypeId`).
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Group updated successfully.",
+  "data": { "...": "Updated AdminGroupSummary with hydrated extensionData" }
+}
+```
