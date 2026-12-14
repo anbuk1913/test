@@ -1,38 +1,443 @@
-give this apis bro
+### 1. Global Role Assignment & Discovery
 
+#### 1.1 Assign Global Role to User (`Platform Admin Only`)
+- **Endpoint:** `PATCH /api/v1/admin/users/:id/role`
+- **Auth:** `Authorization: Bearer <platform-admin-jwt>`
+- **Payload:**
+```json
+{
+  "role": "group_admin",
+  "permissions": []
+}
+```
+*(Allowed `role` values: `"user" | "contributor" | "content_writer" | "group_admin" | "group_content_admin" | "admin"`)*
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "User role updated successfully.",
+  "data": {
+    "id": "user-uuid",
+    "fullName": "Arul M",
+    "email": "arul@example.com",
+    "role": "group_admin",
+    "permissions": []
+  }
+}
+```
 
-### 1. Group Posts
+---
 
-#### 1.1 List Group Posts
-- **Endpoint:** `GET /api/v1/groups/:id/posts`
-- **Query Params:** `?page=1&limit=20&status=pending|published|rejected|hidden|all`
+#### 1.2 All-Groups Role & Capability Summary (Portal Entry / Switcher)
+- **Endpoint:** `GET /api/v1/groups/content-admin/dashboard`
+- **Auth:** `Authorization: Bearer <jwt>`
 - **Payload:** None
 - **Response (`200 OK`):**
 ```json
 {
   "success": true,
-  "message": "Group posts retrieved successfully.",
+  "message": "Assigned group roles summary retrieved successfully.",
+  "data": {
+    "isPlatformAdmin": false,
+    "isGlobalGroupAdmin": true,
+    "isGlobalContentAdmin": false,
+    "hasAnyGroupAdminAccess": true,
+    "hasAnyContentAdminAccess": false,
+    "adminGroupCount": 5,
+    "contentAdminGroupCount": 0,
+    "groups": [
+      {
+        "id": "group-uuid",
+        "name": "St. Marys Parish",
+        "description": "Parish updates",
+        "imageUrl": "https://...",
+        "groupTypeId": 3,
+        "groupType": "CHURCH",
+        "groupTypeName": "Church",
+        "managementScope": "USER",
+        "joinPolicy": "REQUEST_APPROVAL",
+        "memberCount": 14,
+        "myRole": "admin",
+        "myRoleId": 2,
+        "myPermissions": [
+          "manage_content",
+          "add_members",
+          "remove_members",
+          "edit_group_info",
+          "manage_admins",
+          "manage_events",
+          "manage_officials",
+          "manage_chat_settings",
+          "manage_group_settings"
+        ],
+        "pendingContentCount": 3,
+        "pendingJoinRequestCount": 2,
+        "capabilities": {
+          "isPlatformAdmin": false,
+          "isOwner": false,
+          "isGroupAdmin": true,
+          "isGroupContentAdmin": false,
+          "canViewAdminDashboard": true,
+          "canViewContentDashboard": false,
+          "canManageGroupSettings": true,
+          "canEditGroupInfo": true,
+          "canManageOfficials": true,
+          "canManageMembers": true,
+          "canAddMembers": true,
+          "canRemoveMembers": true,
+          "canManageAdmins": true,
+          "canManageJoinRequests": true,
+          "canManageEvents": true,
+          "canManageChatSettings": true,
+          "canApproveContent": false,
+          "canModeratePosts": true,
+          "canModerateComments": true
+        }
+      }
+    ]
+  }
+}
+```
+*(For `group_content_admin`, `hasAnyGroupAdminAccess` is `false`, `canViewAdminDashboard` is `false`, `canViewContentDashboard` is `true`, and `canApproveContent` is `true` across all active groups.)*
+
+---
+
+#### 1.3 List All Active Groups for Global Roles
+- **Endpoint:** `GET /api/v1/groups` *(alias: `GET /api/v1/groups/my-groups`)*
+- **Query Params:** `?groupTypeId=<number>&search=<string>`
+- **Auth:** `Authorization: Bearer <jwt>`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Private groups retrieved successfully.",
+  "data": [
+    {
+      "id": "group-uuid",
+      "name": "St. Marys Parish",
+      "groupTypeId": 3,
+      "groupType": "CHURCH",
+      "memberCount": 14,
+      "isMember": false,
+      "myRole": "admin",
+      "myRoleId": 2,
+      "myRoleName": "Group Admin",
+      "myPermissions": ["add_members", "manage_events", "manage_group_settings"],
+      "capabilities": {
+        "canViewAdminDashboard": true,
+        "canViewContentDashboard": false
+      }
+    }
+  ]
+}
+```
+
+---
+
+#### 1.4 Check Capabilities for Any Specific Group
+- **Endpoint:** `GET /api/v1/groups/:id/capabilities`
+- **Auth:** `Authorization: Bearer <jwt>`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Group capabilities retrieved successfully.",
+  "data": {
+    "groupId": "group-uuid",
+    "role": "content_admin",
+    "roleId": 4,
+    "permissions": [
+      "manage_content",
+      "approve_content",
+      "moderate_posts",
+      "moderate_comments"
+    ],
+    "settings": {
+      "allowMemberPosts": true,
+      "allowMemberComments": true,
+      "requirePostApproval": false,
+      "requireContentApproval": true,
+      "allowAdminContentApproval": false
+    },
+    "capabilities": {
+      "canViewAdminDashboard": false,
+      "canViewContentDashboard": true,
+      "canApproveContent": true,
+      "canModeratePosts": true,
+      "canModerateComments": true
+    }
+  }
+}
+```
+
+---
+
+### 2. Group Admin APIs (All Groups Scope — Blocked `403` for `content_admin`)
+
+#### 2.1 Group Admin Dashboard (Overview & Stats)
+- **Endpoint:** `GET /api/v1/groups/:id/dashboard`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Group Admin dashboard retrieved successfully.",
+  "data": {
+    "group": { "id": "group-uuid", "name": "St. Marys Parish", "groupType": "CHURCH" },
+    "membership": { "role": "admin", "roleId": 2, "permissions": ["..."] },
+    "settings": {
+      "allowMemberPosts": true,
+      "allowMemberComments": true,
+      "requirePostApproval": false,
+      "requireContentApproval": true,
+      "allowAdminContentApproval": false
+    },
+    "capabilities": { "canViewAdminDashboard": true },
+    "stats": {
+      "totalMembers": 14,
+      "ownerCount": 1,
+      "groupAdminCount": 1,
+      "contentAdminCount": 1,
+      "pendingJoinRequests": 2,
+      "pendingInvitations": 1,
+      "totalOfficials": 3,
+      "totalPosts": 12,
+      "pendingPosts": 1,
+      "upcomingEvents": 2,
+      "totalContent": 9,
+      "pendingContentApprovals": 3,
+      "approvedContentCount": 5,
+      "rejectedContentCount": 1
+    },
+    "recentActivities": [
+      {
+        "id": "hist-uuid",
+        "kind": "content_review",
+        "title": "Priya approved \"Sunday Bulletin\"",
+        "actorName": "Priya",
+        "createdAt": "2026-12-14T10:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+#### 2.2 Members & Roles
+- **List Members:** `GET /api/v1/groups/:id/members`
+- **Add Member / Assign Role:** `POST /api/v1/groups/:id/members`
+  - **Payload:**
+    ```json
+    {
+      "userId": "user-uuid",
+      "role": "content_admin",
+      "roleId": 4,
+      "permissions": ["approve_content", "manage_content", "moderate_posts", "moderate_comments"]
+    }
+    ```
+  - **Response (`201 Created`):** `{ "success": true, "message": "Member added to private group.", "data": { "id": "gm-uuid", "userId": "user-uuid", "role": "content_admin", "permissions": ["..."] } }`
+- **Update Member Role:** `PATCH /api/v1/groups/:id/members/:userId`
+  - **Payload:** `{ "role": "admin", "permissions": ["add_members", "manage_events", "manage_officials"] }`
+  - **Response (`200 OK`):** `{ "success": true, "message": "Group member role and permissions updated successfully.", "data": { ... } }`
+- **Remove Member:** `DELETE /api/v1/groups/:id/members/:userId`
+  - **Response (`200 OK`):** `{ "success": true, "message": "Member removed from private group." }`
+
+#### 2.3 Join Requests & Screening Questions
+- **List Join Requests:** `GET /api/v1/groups/:id/join-requests?status=PENDING`
+- **Review Join Request:** `POST /api/v1/groups/:id/join-requests/:requestId/review`
+  - **Payload:** `{ "decision": "APPROVED", "rejectionReason": "Optional note" }`
+  - **Response (`200 OK`):** `{ "success": true, "message": "Join request approved successfully.", "data": { "id": "req-uuid", "status": "APPROVED" } }`
+- **Replace Screening Questions:** `PUT /api/v1/groups/:id/screening-questions`
+  - **Payload:** `{ "questions": [{ "questionText": "Your chapter?", "isRequired": true }] }`
+  - **Response (`200 OK`):** `{ "success": true, "message": "Group screening questions saved successfully.", "data": [ ... ] }`
+
+#### 2.4 Group Officials
+- **List:** `GET /api/v1/groups/:id/officials`
+- **Create:** `POST /api/v1/groups/:id/officials`
+  - **Payload:** `{ "name": "John Doe", "designation": "Coordinator", "email": "john@example.com", "phone": "+919876543210" }`
+  - **Response (`201 Created`):** `{ "success": true, "message": "Group official created successfully.", "data": { "id": "off-uuid", ... } }`
+- **Update / Delete:** `PATCH /api/v1/groups/:id/officials/:officialId`, `DELETE /api/v1/groups/:id/officials/:officialId`
+
+#### 2.5 Invitations (Email & SMS)
+- **List:** `GET /api/v1/groups/:id/invitations`
+- **Send:** `POST /api/v1/groups/:id/invitations`
+  - **Payload:** `{ "emails": ["user@example.com"], "phones": ["+919876543210"], "role": "member", "inviteChannel": "email" }`
+  - **Response (`201 Created`):** `{ "success": true, "message": "Group invitation(s) sent successfully.", "data": { "invitations": [ ... ], "skipped": [] } }`
+- **Resend / Cancel:** `POST /api/v1/groups/:id/invitations/:invitationId/resend`, `DELETE /api/v1/groups/:id/invitations/:invitationId`
+
+#### 2.6 Group Events & Chat Settings
+- **Create Event:** `POST /api/v1/groups/:id/events`
+  - **Payload:** `{ "title": "Monthly Meetup", "eventMode": "in_person", "startsAt": "2026-12-20T18:00:00.000Z", "locationText": "Main Hall" }`
+  - **Response (`201 Created`):** `{ "success": true, "message": "Group event created successfully.", "data": { "id": "ev-uuid", "title": "Monthly Meetup", ... } }`
+- **Delete Event:** `DELETE /api/v1/groups/:id/events/:eventId`
+- **Update Chat Permissions:** `PATCH /api/v1/groups/:id/chat/permissions`
+  - **Payload:** `{ "isChatEnabled": true, "messagingMode": "admins_only" }`
+  - **Response (`200 OK`):** `{ "success": true, "message": "Group chat permissions updated successfully.", "data": { "groupId": "group-uuid", "isChatEnabled": true, "messagingMode": "admins_only" } }`
+
+#### 2.7 Group Settings & Policies
+- **Update Group Settings:** `PATCH /api/v1/groups/:id/settings`
+  - **Payload:**
+    ```json
+    {
+      "joinPolicy": "REQUEST_APPROVAL",
+      "allowMemberPosts": true,
+      "allowMemberComments": true,
+      "requirePostApproval": true,
+      "requireContentApproval": true,
+      "allowAdminContentApproval": false
+    }
+    ```
+  - **Response (`200 OK`):** `{ "success": true, "message": "Group settings updated successfully.", "data": { "groupId": "group-uuid", "joinPolicy": "REQUEST_APPROVAL", ... } }`
+
+---
+
+### 3. Group Content Admin APIs (All Groups Scope — Content Moderation Only)
+
+#### 3.1 Content Approval Dashboard (Type Breakdown + Queue + History)
+- **Endpoint:** `GET /api/v1/groups/:id/content-dashboard`
+- **Query Params:** `?status=pending|approved|rejected|all&type=all|video|document|content_page|image|binary|post&search=<string>&page=1&limit=20`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Group content approval dashboard retrieved successfully.",
+  "data": {
+    "group": { "id": "group-uuid", "name": "St. Marys Parish", "groupType": "CHURCH" },
+    "membership": {
+      "role": "content_admin",
+      "roleId": 4,
+      "permissions": ["manage_content", "approve_content", "moderate_posts", "moderate_comments"]
+    },
+    "capabilities": {
+      "canViewAdminDashboard": false,
+      "canViewContentDashboard": true,
+      "canApproveContent": true,
+      "canModeratePosts": true,
+      "canModerateComments": true
+    },
+    "summary": { "pending": 4, "approved": 8, "rejected": 1, "total": 13 },
+    "summaryByType": {
+      "video": { "pending": 1, "approved": 3, "rejected": 0, "total": 4 },
+      "document": { "pending": 1, "approved": 2, "rejected": 0, "total": 3 },
+      "content_page": { "pending": 0, "approved": 1, "rejected": 0, "total": 1 },
+      "image": { "pending": 1, "approved": 0, "rejected": 0, "total": 1 },
+      "binary": { "pending": 0, "approved": 0, "rejected": 1, "total": 1 },
+      "post": { "pending": 1, "approved": 2, "rejected": 0, "total": 3 }
+    },
+    "items": [
+      {
+        "id": "content-uuid",
+        "type": "video",
+        "contentType": "video",
+        "title": "Community Choir Practice",
+        "language": "ta",
+        "groupApprovalStatus": "pending",
+        "authorName": "Ravi",
+        "createdAt": "2026-12-14T09:30:00.000Z"
+      }
+    ],
+    "meta": {
+      "currentPage": 1,
+      "limit": 20,
+      "totalItems": 4,
+      "totalPages": 1
+    },
+    "recentHistory": [
+      {
+        "id": "hist-uuid",
+        "contentType": "video",
+        "contentTitle": "Choir Practice",
+        "action": "approved",
+        "actorRole": "content_admin",
+        "actor": { "id": "user-uuid", "fullName": "Priya Nair" },
+        "createdAt": "2026-12-14T10:15:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+#### 3.2 Approve or Reject Group Content Submission
+- **Endpoint:** `PATCH /api/v1/groups/:id/content/:contentType/:contentId/review`
+  *(where `:contentType` is `video | document | content_page | image | binary`)*
+- **Payload (Approve):**
+```json
+{
+  "decision": "approved",
+  "youtubePrivacyStatus": "unlisted"
+}
+```
+- **Payload (Reject):**
+```json
+{
+  "decision": "rejected",
+  "rejectionReason": "Audio quality is too low."
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Group content approved successfully.",
+  "data": {
+    "groupId": "group-uuid",
+    "contentType": "video",
+    "contentId": "content-uuid",
+    "groupApprovalStatus": "approved",
+    "approvalScope": "user_group",
+    "reviewedBy": { "id": "user-uuid", "fullName": "Priya Nair" },
+    "reviewedAt": "2026-12-14T10:15:00.000Z",
+    "rejectionReason": null
+  }
+}
+```
+
+#### 3.3 Moderate Group Posts
+- **Endpoint:** `PATCH /api/v1/groups/:id/posts/:postId/moderate`
+- **Payload:**
+```json
+{
+  "decision": "approve",
+  "reason": "Optional note"
+}
+```
+*(Allowed `decision`: `"approve" | "reject" | "hide" | "restore"`)*
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Group post moderated successfully.",
+  "data": {
+    "id": "post-uuid",
+    "groupId": "group-uuid",
+    "status": "published"
+  }
+}
+```
+
+#### 3.4 List Group Comments Moderation Queue
+- **Endpoint:** `GET /api/v1/groups/:id/comments/moderation`
+- **Query Params:** `?status=all|published|hidden&search=<string>&page=1&limit=20`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Group comments for moderation retrieved successfully.",
   "data": {
     "items": [
       {
-        "id": "post-uuid",
+        "id": "comment-uuid",
+        "postId": "post-uuid",
+        "postTitle": "Weekly Announcements",
         "groupId": "group-uuid",
         "authorId": "user-uuid",
-        "authorName": "Arul M",
-        "authorAvatarUrl": "https://.../avatar.jpg",
-        "title": "Weekend Meetup Update",
-        "body": "Join us this Saturday at 5 PM for our community session.",
-        "linkedContentId": null,
-        "isPinned": false,
+        "authorName": "Kiran",
+        "body": "Looking forward to this!",
         "status": "published",
-        "scheduledAt": null,
-        "reviewedBy": null,
-        "reviewedAt": null,
-        "rejectionReason": null,
-        "moderationNote": null,
-        "commentCount": 2,
-        "createdAt": "2026-12-14T10:00:00.000Z",
-        "updatedAt": "2026-12-14T10:00:00.000Z"
+        "createdAt": "2026-12-14T08:00:00.000Z"
       }
     ],
     "meta": {
@@ -45,113 +450,16 @@ give this apis bro
 }
 ```
 
-#### 1.2 Create Group Post
-- **Endpoint:** `POST /api/v1/groups/:id/posts`
+#### 3.5 Moderate Post Comment
+- **Endpoint:** `PATCH /api/v1/groups/:id/posts/:postId/comments/:commentId/moderate`
 - **Payload:**
-```json
-{
-  "title": "Weekend Meetup Update",
-  "body": "Join us this Saturday at 5 PM for our community session.",
-  "linkedContentId": "optional-content-uuid",
-  "isPinned": false,
-  "scheduledAt": "2026-12-20T10:00:00.000Z"
-}
-```
-*(Required: `body` 2–5000 chars. `scheduledAt` is allowed only for Owner / Group Admin / Platform Admin. When `requirePostApproval` is enabled, member posts start with `"status": "pending"`.)*
-- **Response (`201 Created`):** `{ "success": true, "message": "Group post created successfully.", "data": { ...post } }`
-
-#### 1.3 Update / Pin Group Post
-- **Endpoint:** `PATCH /api/v1/groups/:id/posts/:postId`
-- **Payload:**
-```json
-{
-  "title": "Updated Meetup Title",
-  "body": "Updated post content",
-  "isPinned": true,
-  "scheduledAt": null
-}
-```
-- **Response (`200 OK`):** `{ "success": true, "message": "Group post updated successfully.", "data": { ...post } }`
-
-#### 1.4 Moderate Group Post *(Owner / Admin / Content Admin with `moderate_posts`)*
-- **Endpoint:** `PATCH /api/v1/groups/:id/posts/:postId/moderate`
-- **Payload:**
-```json
-{
-  "decision": "approve",
-  "reason": "Optional note (required, min 3 chars, when decision is reject)",
-  "note": "Optional moderator note"
-}
-```
-*(Allowed `decision`: `"approve"` | `"reject"` | `"hide"` | `"restore"`)*
-- **Response (`200 OK`):** `{ "success": true, "message": "Group post moderated successfully.", "data": { ...post } }`
-
-#### 1.5 Delete Group Post *(Author or Moderator)*
-- **Endpoint:** `DELETE /api/v1/groups/:id/posts/:postId`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Group post deleted successfully."
-}
-```
-
----
-
-### 2. Group Post Comments
-
-#### 2.1 List Post Comments
-- **Endpoint:** `GET /api/v1/groups/:id/posts/:postId/comments`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Post comments retrieved successfully.",
-  "data": [
-    {
-      "id": "comment-uuid",
-      "postId": "post-uuid",
-      "groupId": "group-uuid",
-      "authorId": "user-uuid",
-      "authorName": "Priya Nair",
-      "authorAvatarUrl": "https://.../avatar.jpg",
-      "body": "Looking forward to this!",
-      "status": "published",
-      "moderationNote": null,
-      "moderatedBy": null,
-      "moderatedAt": null,
-      "createdAt": "2026-12-14T10:05:00.000Z",
-      "updatedAt": "2026-12-14T10:05:00.000Z"
-    }
-  ]
-}
-```
-
-#### 2.2 Create Post Comment
-- **Endpoint:** `POST /api/v1/groups/:id/posts/:postId/comments`
-- **Payload:**
-```json
-{
-  "body": "Looking forward to this!"
-}
-```
-*(1–2000 chars; requires `allowMemberComments = true` for regular members.)*
-- **Response (`201 Created`):** `{ "success": true, "message": "Comment posted successfully.", "data": { ...comment } }`
-
-#### 2.3 Moderate / Delete Post Comment
-- **Endpoints:**
-  - `PATCH /api/v1/groups/:id/posts/:postId/comments/:commentId/moderate`
-  - `DELETE /api/v1/groups/:id/posts/:postId/comments/:commentId` *(Author can delete own comment; moderators can `hide`, `restore`, or `delete`)*
-- **Payload (`PATCH`):**
 ```json
 {
   "action": "hide",
   "note": "Off-topic comment"
 }
 ```
-*(Allowed `action`: `"hide"` | `"restore"` | `"delete"`)*
+*(Allowed `action`: `"hide" | "restore" | "delete"`)*
 - **Response (`200 OK`):**
 ```json
 {
@@ -159,132 +467,37 @@ give this apis bro
   "message": "Comment moderated successfully.",
   "data": {
     "id": "comment-uuid",
-    "status": "hidden"
+    "status": "hidden",
+    "moderationNote": "Off-topic comment"
   }
 }
 ```
 
----
-
-### 3. Group Events & RSVPs
-
-#### 3.1 List Group Events
-- **Endpoint:** `GET /api/v1/groups/:id/events`
-- **Query Params:** `?page=1&limit=20&includeCancelled=false&from=<ISO>&to=<ISO>`
+#### 3.6 Group Content Approval Audit History
+- **Endpoint:** `GET /api/v1/groups/:id/approval-history?page=1&limit=30&contentType=video`
 - **Payload:** None
 - **Response (`200 OK`):**
 ```json
 {
   "success": true,
-  "message": "Group events retrieved successfully.",
+  "message": "Group approval history retrieved successfully.",
   "data": {
     "items": [
       {
-        "id": "event-uuid",
+        "id": "hist-uuid",
+        "contentType": "video",
+        "contentId": "content-uuid",
+        "contentTitle": "Community Choir Practice",
+        "scope": "group",
         "groupId": "group-uuid",
-        "createdBy": "user-uuid",
-        "creatorName": "Arul M",
-        "title": "Monthly Community Sync",
-        "description": "Quarterly planning and Q&A",
-        "eventMode": "hybrid",
-        "locationText": "Community Hall, Chennai",
-        "startsAt": "2026-12-20T18:00:00.000Z",
-        "endsAt": "2026-12-20T19:30:00.000Z",
-        "timezone": "Asia/Kolkata",
-        "maxAttendees": 100,
-        "meetingProvider": "zoom",
-        "meetingExternalId": "81234567890",
-        "meetingJoinUrl": "https://zoom.us/j/81234567890",
-        "meetingPasscodeHint": "Ask host",
-        "meetingHostUserId": "user-uuid",
-        "status": "scheduled",
-        "goingCount": 12,
-        "interestedCount": 5,
-        "myRsvpStatus": "going",
-        "createdAt": "2026-12-14T09:00:00.000Z",
-        "updatedAt": "2026-12-14T09:00:00.000Z"
+        "actorRole": "content_admin",
+        "action": "approved",
+        "previousStatus": "pending",
+        "newStatus": "approved",
+        "createdAt": "2026-12-14T10:15:00.000Z"
       }
     ],
-    "meta": {
-      "currentPage": 1,
-      "limit": 20,
-      "totalItems": 1,
-      "totalPages": 1
-    }
+    "totalItems": 1
   }
-}
-```
-
-#### 3.2 Create Group Event *(Group Owner / Authorized Group Admin only; `403` for Content Admin)*
-- **Endpoint:** `POST /api/v1/groups/:id/events`
-- **Payload:**
-```json
-{
-  "title": "Monthly Community Sync",
-  "description": "Quarterly planning and Q&A",
-  "eventMode": "hybrid",
-  "locationText": "Community Hall, Chennai",
-  "startsAt": "2026-12-20T18:00:00.000Z",
-  "endsAt": "2026-12-20T19:30:00.000Z",
-  "timezone": "Asia/Kolkata",
-  "maxAttendees": 100,
-  "meetingProvider": "zoom",
-  "meetingExternalId": "81234567890",
-  "meetingJoinUrl": "https://zoom.us/j/81234567890",
-  "meetingPasscodeHint": "Ask host"
-}
-```
-*(Required: `title` 3–200 chars and `startsAt`. `eventMode`: `"in_person" | "online" | "hybrid"`; `meetingProvider`: `"none" | "zoom" | "custom"`.)*
-- **Response (`201 Created`):** `{ "success": true, "message": "Group event created successfully.", "data": { ...event } }`
-
-#### 3.3 Update Group Event *(Owner / Authorized Group Admin)*
-- **Endpoint:** `PATCH /api/v1/groups/:id/events/:eventId`
-- **Payload:** Any subset of event fields above plus `"status": "scheduled" | "cancelled" | "completed"`.
-- **Response (`200 OK`):** `{ "success": true, "message": "Group event updated successfully.", "data": { ...event } }`
-
-#### 3.4 Delete Group Event *(Owner / Group Admin)*
-- **Endpoint:** `DELETE /api/v1/groups/:id/events/:eventId`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Group event deleted successfully."
-}
-```
-
-#### 3.5 RSVP to Event
-- **Endpoint:** `POST /api/v1/groups/:id/events/:eventId/rsvp`
-- **Payload:**
-```json
-{
-  "rsvpStatus": "going",
-  "note": "Bringing 1 guest"
-}
-```
-*(Allowed `rsvpStatus` / `status`: `"going"` | `"interested"` | `"not_going"`. Returns `409` if `maxAttendees` capacity is reached.)*
-- **Response (`200 OK`):** `{ "success": true, "message": "Event RSVP updated successfully.", "data": { ...updatedEventWithCounts } }`
-
-#### 3.6 List Event RSVPs
-- **Endpoint:** `GET /api/v1/groups/:id/events/:eventId/rsvps`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Event RSVPs retrieved successfully.",
-  "data": [
-    {
-      "id": "rsvp-uuid",
-      "eventId": "event-uuid",
-      "groupId": "group-uuid",
-      "userId": "user-uuid",
-      "fullName": "Arul M",
-      "avatarUrl": "https://.../avatar.jpg",
-      "rsvpStatus": "going",
-      "note": "Bringing 1 guest",
-      "updatedAt": "2026-12-14T10:15:00.000Z"
-    }
-  ]
 }
 ```
