@@ -1,121 +1,35 @@
-ithuvum
+## 1. Admin Private Video Preview & Review APIs *(New / Updated)*
 
-## 1. New API Needed for YouTube Search
-
-### `GET /api/v1/search/youtube`
-- **Full URL:** `GET https://devapi.merasaath.com/api/v1/search/youtube`
-- **Auth:** None *(Public — must reuse backend `youtubeOAuthService.getValidAccessToken()` or `YOUTUBE_API_KEY` server-side)*
-- **Request Body / Payload:** None (`GET` request)
-- **Query Parameters:**
-```text
-q=cricket                (required, string, max 150 chars)
-filter=24h               (optional: "all" | "24h" | "7d" | "30d", default "all")
-publishedAfter=          (optional ISO 8601 timestamp override)
-order=date               (optional: "date" | "relevance" | "viewCount", default "date")
-maxResults=25            (optional: 1–50, default 25)
-pageToken=               (optional: nextPageToken for pagination)
-regionCode=IN            (optional 2-letter ISO code)
-relevanceLanguage=en     (optional ISO language code)
-safeSearch=moderate      (optional: "moderate" | "strict")
-```
-
-- **Success Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "YouTube search results retrieved successfully.",
-  "data": {
-    "items": [
-      {
-        "id": "yt_Crick222222",
-        "youtubeVideoId": "Crick222222",
-        "youtubeUrl": "https://www.youtube.com/watch?v=Crick222222",
-        "title": "Live Cricket Highlights Today",
-        "description": "Latest match highlights",
-        "thumbnailUrl": "https://i.ytimg.com/vi/Crick222222/hqdefault.jpg",
-        "channelId": "UC_channel_id",
-        "channelTitle": "Cricket Live",
-        "publishedAt": "2026-12-12T11:46:00.000Z",
-        "duration": "14:05",
-        "durationSeconds": 845,
-        "views": 125000,
-        "source": "youtube"
-      }
-    ],
-    "nextPageToken": "CBkQAA",
-    "prevPageToken": null,
-    "totalResults": 1000000,
-    "resultsPerPage": 25,
-    "filter": "24h",
-    "publishedAfter": "2026-12-11T12:30:00.000Z",
-    "order": "date"
-  }
-}
-```
-
-- **Error Responses:**
-```json
-// 400 Bad Request
-{
-  "success": false,
-  "message": "Search keyword (q) is required.",
-  "errors": {
-    "q": "Enter a keyword to search YouTube videos."
-  }
-}
-
-// 429 Too Many Requests (YouTube quota limit hit)
-{
-  "success": false,
-  "message": "YouTube search quota has been reached. Please try again later or refine your internal Merasathi search.",
-  "code": "YOUTUBE_QUOTA_EXCEEDED"
-}
-
-// 503 Service Unavailable (OAuth not connected & YOUTUBE_API_KEY not set)
-{
-  "success": false,
-  "message": "YouTube Search is not configured on the server. Connect the official YouTube channel in Admin OAuth or set YOUTUBE_API_KEY.",
-  "code": "YOUTUBE_SEARCH_NOT_CONFIGURED"
-}
-```
-
-- **Backend Implementation Calls (Server-Side Only):**
-  1. `GET https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&order=date&videoEmbeddable=true&maxResults={maxResults}&q={q}&publishedAfter={dynamicISO}&pageToken={pageToken}` *(with `Authorization: Bearer <oauthAccessToken>` via `youtubeOAuthService.getValidAccessToken()` or `&key=<YOUTUBE_API_KEY>`)*
-  2. `GET https://www.googleapis.com/youtube/v3/videos?part=contentDetails,statistics,status&id={commaSeparatedVideoIds}` *(for video duration, views, and embeddable filtering)*
-
----
-
-## 2. Existing Internal Search APIs Used Together on the Same Screen
-
-### 2.1 `GET /api/v1/search`
-- **Auth:** None *(Public)*
-- **Payload:** None
-- **Query Params:** `q`, `type` (`all` | `video` | `document` | `content_page`), `categoryId`, `language`, `sortBy` (`latest` | `mostViewed`), `page`, `limit`
+### 1.1 List Admin Videos (Queue)
+- **Endpoint:** `GET /api/v1/admin/videos`
+- **Auth:** `Authorization: Bearer <admin-jwt>` *(Admin only)*
+- **Query Params:** `?page=1&limit=10&status=pending|approved|published|rejected|all&scope=platform|user_group|all&categoryId=&search=&sort=newest|oldest|mostViewed`
+- **Requirement:** Must include `device_upload` and `pending` videos even if uploaded by an `admin` account (`((u.role IS NULL OR u.role != 'admin') OR v.source_type = 'device_upload' OR v.status = 'pending')`).
 - **Response (`200 OK`):**
 ```json
 {
   "success": true,
-  "message": "Search results retrieved successfully.",
+  "message": "Admin videos retrieved successfully.",
   "data": {
     "items": [
       {
-        "id": "uuid",
-        "type": "video",
-        "title": "Cricket Coaching Basics",
-        "thumbnailUrl": "https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
-        "youtubeVideoId": "dQw4w9WgXcQ",
-        "category": { "id": "cat_1", "name": "Sports", "slug": "sports" },
-        "contributor": { "id": "usr_1", "fullName": "Admin" },
-        "views": 120,
-        "publishedAt": "2026-12-10T09:00:00.000Z",
-        "createdAt": "2026-12-10T09:00:00.000Z"
+        "id": "67a1b2c3d4e5f60718293a55",
+        "title": "Sample Upload",
+        "sourceType": "device_upload",
+        "youtubeVideoId": "ytMockVid_1",
+        "youtubeUrl": "https://www.youtube.com/watch?v=ytMockVid_1",
+        "youtubePrivacyStatus": "private",
+        "uploadStatus": "uploaded",
+        "status": "pending",
+        "approvalScope": "platform",
+        "visibility": "public"
       }
     ],
     "meta": {
       "currentPage": 1,
       "totalPages": 1,
       "totalItems": 1,
-      "limit": 20,
+      "limit": 10,
       "hasNextPage": false,
       "hasPrevPage": false
     }
@@ -123,29 +37,163 @@ safeSearch=moderate      (optional: "moderate" | "strict")
 }
 ```
 
-### 2.2 `POST /api/v1/search/history` *(Optional when signed in)*
-- **Auth:** `Bearer <user-token>`
-- **Payload:**
-```json
-{
-  "query": "cricket"
-}
-```
-- **Response (`201 Created`):**
+### 1.2 Admin Video Metrics
+- **Endpoint:** `GET /api/v1/admin/videos/metrics`
+- **Auth:** `Authorization: Bearer <admin-jwt>` *(Admin only)*
+- **Query Params:** `?scope=platform|user_group|all`
+- **Response (`200 OK`):**
 ```json
 {
   "success": true,
-  "message": "Search query recorded in history.",
+  "message": "Video metrics retrieved successfully.",
   "data": {
-    "id": "uuid",
-    "query": "cricket",
-    "createdAt": "2026-12-12T12:30:00.000Z"
+    "total": 21,
+    "pending": 1,
+    "approved": 0,
+    "published": 17,
+    "rejected": 3
+  }
+}
+```
+
+### 1.3 Get Admin Video Details (with Preview Metadata)
+- **Endpoint:** `GET /api/v1/admin/videos/:id`
+- **Auth:** `Authorization: Bearer <admin-jwt>` *(Admin only)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Video details retrieved successfully.",
+  "data": {
+    "id": "67a1b2c3d4e5f60718293a55",
+    "title": "Sample Upload",
+    "sourceType": "device_upload",
+    "youtubeVideoId": "ytMockVid_1",
+    "youtubeUrl": "https://www.youtube.com/watch?v=ytMockVid_1",
+    "youtubePrivacyStatus": "private",
+    "uploadStatus": "uploaded",
+    "status": "pending",
+    "previewAvailable": true,
+    "previewMimeType": "video/mp4",
+    "previewFileSize": 10485760,
+    "previewExpiresAt": "2026-12-21T05:00:00.000Z",
+    "previewUnavailableReason": null
+  }
+}
+```
+
+### 1.4 Create Scoped Admin Video Preview Session *(New)*
+- **Endpoint:** `POST /api/v1/admin/videos/:id/preview-token`
+- **Auth:** `Authorization: Bearer <admin-jwt>` *(Admin only)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Video preview session created successfully.",
+  "data": {
+    "videoId": "67a1b2c3d4e5f60718293a55",
+    "previewToken": "<15-min-single-video-admin-jwt>",
+    "previewPath": "/admin/videos/67a1b2c3d4e5f60718293a55/preview?previewToken=<15-min-single-video-admin-jwt>",
+    "expiresInSeconds": 900,
+    "expiresAt": "2026-12-14T05:15:00.000Z",
+    "mimeType": "video/mp4",
+    "fileSize": 10485760
+  }
+}
+```
+- **Errors:** `400` (`PREVIEW_NOT_APPLICABLE`), `401` / `403`, `404` (`PREVIEW_FILE_MISSING`), `410` (`PREVIEW_ALREADY_MODERATED` / `PREVIEW_FILE_EXPIRED`).
+
+### 1.5 Stream Private Video Preview with HTTP Range *(New)*
+- **Endpoint:** `GET /api/v1/admin/videos/:id/preview` *(also `HEAD`)*
+- **Auth (either):**
+  - `Authorization: Bearer <admin-jwt>` header, **or**
+  - `?previewToken=<previewToken>` query parameter (scoped strictly to `:id` and `role: 'admin'`)
+- **Request Header (optional):** `Range: bytes=0-1048575`
+- **Payload:** None
+- **Success Response:**
+  - `206 Partial Content` (when `Range` header is sent) or `200 OK` (no `Range` header)
+  - **Response Headers:** `Accept-Ranges: bytes`, `Content-Range: bytes <start>-<end>/<totalSize>`, `Content-Length`, `Content-Type: video/mp4`, `Cache-Control: private, no-store, max-age=0`, `Cross-Origin-Resource-Policy: cross-origin`, `X-Content-Type-Options: nosniff`
+  - **Body:** Binary video stream (empty on `HEAD`)
+- **Errors:** `401` (missing/invalid/expired token), `403` (non-admin or wrong `:id`), `404` (`PREVIEW_FILE_MISSING`), `410` (`PREVIEW_ALREADY_MODERATED` / `PREVIEW_FILE_EXPIRED`), `416` (invalid byte range).
+
+### 1.6 Review / Approve / Reject Video (Updates Privacy & Deletes Retained Preview)
+- **Endpoint:** `PATCH /api/v1/admin/videos/:id/review` *(also `PATCH /api/v1/admin/videos/:id/approve` and `PATCH /api/v1/admin/videos/:id/reject`)*
+- **Auth:** `Authorization: Bearer <admin-jwt>` *(Admin only)*
+- **Payload (Approve):**
+```json
+{
+  "status": "approved",
+  "youtubePrivacyStatus": "public"
+}
+```
+*(Allowed `youtubePrivacyStatus`: `"public" | "unlisted" | "private"`)*
+- **Payload (Reject):**
+```json
+{
+  "status": "rejected",
+  "rejectionReason": "Audio quality does not meet guidelines."
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Video approved and published successfully.",
+  "data": {
+    "id": "67a1b2c3d4e5f60718293a55",
+    "status": "published",
+    "youtubePrivacyStatus": "public",
+    "previewAvailable": false
   }
 }
 ```
 
 ---
 
-### Quick Test Options Right Now
-1. **Test locally:** Start your local `ContentStream-Backend` (`npm run dev`) and point `EXPO_PUBLIC_API_BASE_URL` in Mobile to your local backend URL (`http://<your-PC-LAN-IP>:5000/api/v1`).
-2. **Test on `devapi.merasaath.com`:** Deploy the backend changes (`youtubeSearchService.ts`, `searchController.ts`, `searchRoutes.ts`, `env.ts`) to `devapi.merasaath.com`.
+## 2. YouTube Upload & OAuth APIs *(Must Retain Preview While Pending)*
+
+### 2.1 Submit Device Video Upload
+- **Endpoint:** `POST /api/v1/youtube/uploads`
+- **Auth:** `Authorization: Bearer <user-jwt>` *(requires contributor/content_writer/user with `submit_video` permission)*
+- **Payload (`multipart/form-data`):**
+  - `video` *(file)*
+  - `title` *(required)*, `categoryId` *(required)*, `subCategoryId` *(optional/required by client)*
+  - `description`, `language`, `tags` (JSON array), `topicIds` (JSON array), `visibility` (`public|group`), `isPublic`, `groupId`, `groupIds` (JSON array), `isKidsContent`
+- **Requirement:** Uploads to the office YouTube channel as `privacyStatus: "private"` and **retains `temp_file_path` + sets `preview_expires_at` on `youtube_upload_jobs`** while `videos.status === 'pending'` (instead of unlinking immediately).
+- **Response (`202 Accepted`):**
+```json
+{
+  "success": true,
+  "message": "Video upload accepted and queued for processing.",
+  "data": {
+    "video": { "id": "...", "status": "pending", "youtubePrivacyStatus": "private", "uploadStatus": "queued" },
+    "uploadJob": { "id": "...", "status": "queued", "progressPercent": 0 }
+  }
+}
+```
+
+### 2.2 YouTube Channel Status & OAuth Connect
+- `GET /api/v1/youtube/status` *(Auth: Bearer JWT)* → `{ configured, connected, channel, redirectUri }`
+- `GET /api/v1/youtube/oauth/url` *(Auth: Admin Bearer JWT)* → `{ authUrl, redirectUri, expiresAt, scopes }`
+- `GET /api/v1/youtube/oauth/callback` *(Google OAuth callback; `https://devapi.merasaath.com/api/v1/youtube/oauth/callback` must be in Google Cloud Console Authorized Redirect URIs)*
+- `PATCH /api/v1/youtube/videos/:videoId/visibility` *(Auth: Admin / Group Moderator Bearer JWT)*:
+  - **Payload:** `{ "privacyStatus": "private" | "unlisted" | "public" }`
+  - **Response (`200 OK`):** `{ "success": true, "data": { "videoId": "...", "youtubeVideoId": "...", "youtubePrivacyStatus": "unlisted", "securityNotice": null } }`
+
+---
+
+## 3. Categories & Subcategories APIs *(Used by Mobile Picker)*
+
+- `GET /api/v1/categories` *(Public, optional `Accept-Language` or `?lang=`)* → Returns array in `data` of active categories (`id`, `name`, `localizedName`, `translations`, `isActive`, `subCategories`).
+- `GET /api/v1/categories/:id/subcategories` *(Public)* → Returns array in `data` of active subcategories for `:id`.
+
+---
+
+## 4. Required MySQL Schema Update on `devapi`
+Ensure `youtube_upload_jobs` includes:
+```sql
+ALTER TABLE youtube_upload_jobs ADD COLUMN preview_expires_at DATETIME NULL;
+```
+*(Handled automatically on server boot by `ensureYouTubeUploadSchema` in `src/config/mysql.ts`.)*
