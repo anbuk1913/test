@@ -1,199 +1,97 @@
-## 1. Admin Private Video Preview & Review APIs *(New / Updated)*
+OPENWEATHER_API_KEY = 50290e0e9344867f1454dd69a0b03d13
 
-### 1.1 List Admin Videos (Queue)
-- **Endpoint:** `GET /api/v1/admin/videos`
-- **Auth:** `Authorization: Bearer <admin-jwt>` *(Admin only)*
-- **Query Params:** `?page=1&limit=10&status=pending|approved|published|rejected|all&scope=platform|user_group|all&categoryId=&search=&sort=newest|oldest|mostViewed`
-- **Requirement:** Must include `device_upload` and `pending` videos even if uploaded by an `admin` account (`((u.role IS NULL OR u.role != 'admin') OR v.source_type = 'device_upload' OR v.status = 'pending')`).
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Admin videos retrieved successfully.",
-  "data": {
-    "items": [
-      {
-        "id": "67a1b2c3d4e5f60718293a55",
-        "title": "Sample Upload",
-        "sourceType": "device_upload",
-        "youtubeVideoId": "ytMockVid_1",
-        "youtubeUrl": "https://www.youtube.com/watch?v=ytMockVid_1",
-        "youtubePrivacyStatus": "private",
-        "uploadStatus": "uploaded",
-        "status": "pending",
-        "approvalScope": "platform",
-        "visibility": "public"
-      }
-    ],
-    "meta": {
-      "currentPage": 1,
-      "totalPages": 1,
-      "totalItems": 1,
-      "limit": 10,
-      "hasNextPage": false,
-      "hasPrevPage": false
+
+const express = require('express');
+const axios = require('axios');
+const cors = require('cors');
+require('dotenv').config();
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+// Enable CORS so your React Native app can connect
+app.use(cors());
+
+// Simple in-memory cache to save API calls (10 minutes)
+const cache = new Map();
+const CACHE_TTL_MS = 10 * 60 * 1000; 
+
+function getCached(key) {
+  const entry = cache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.timestamp > CACHE_TTL_MS) {
+    cache.delete(key);
+    return null;
+  }
+  return entry.data;
+}
+
+function setCache(key, data) {
+  cache.set(key, { data, timestamp: Date.now() });
+}
+
+// The Wrapper API Endpoint
+app.get('/api/weather', async (req, res) => {
+  const { lat, lon, city } = req.query;
+
+  // Validation
+  if (!lat || !lon) {
+    if (!city) {
+      return res.status(400).json({ error: 'Please provide either lat & lon, or a city name.' });
     }
   }
-}
-```
 
-### 1.2 Admin Video Metrics
-- **Endpoint:** `GET /api/v1/admin/videos/metrics`
-- **Auth:** `Authorization: Bearer <admin-jwt>` *(Admin only)*
-- **Query Params:** `?scope=platform|user_group|all`
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Video metrics retrieved successfully.",
-  "data": {
-    "total": 21,
-    "pending": 1,
-    "approved": 0,
-    "published": 17,
-    "rejected": 3
+  const cacheKey = city ? `city:${city}` : `coords:${lat},${lon}`;
+  
+  // 1. Check Cache first
+  const cachedData = getCached(cacheKey);
+  if (cachedData) {
+    return res.json(cachedData);
   }
-}
-```
 
-### 1.3 Get Admin Video Details (with Preview Metadata)
-- **Endpoint:** `GET /api/v1/admin/videos/:id`
-- **Auth:** `Authorization: Bearer <admin-jwt>` *(Admin only)*
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Video details retrieved successfully.",
-  "data": {
-    "id": "67a1b2c3d4e5f60718293a55",
-    "title": "Sample Upload",
-    "sourceType": "device_upload",
-    "youtubeVideoId": "ytMockVid_1",
-    "youtubeUrl": "https://www.youtube.com/watch?v=ytMockVid_1",
-    "youtubePrivacyStatus": "private",
-    "uploadStatus": "uploaded",
-    "status": "pending",
-    "previewAvailable": true,
-    "previewMimeType": "video/mp4",
-    "previewFileSize": 10485760,
-    "previewExpiresAt": "2026-12-21T05:00:00.000Z",
-    "previewUnavailableReason": null
+  try {
+    // 2. Build the OpenWeather URL
+    const params = {
+      appid: process.env.OPENWEATHER_API_KEY,
+      units: 'metric', // Celsius
+    };
+
+    if (lat && lon) {
+      params.lat = lat;
+      params.lon = lon;
+    } else {
+      params.q = city;
+    }
+
+    // Using the Current Weather API (Free tier)
+    const response = await axios.get('https://api.openweathermap.org/data/2.5/weather', { params });
+
+    // 3. Filter and normalize the data for Merasaath
+    const weatherData = {
+      city: response.data.name,
+      country: response.data.sys.country,
+      temperature: Math.round(response.data.main.temp),
+      feelsLike: Math.round(response.data.main.feels_like),
+      humidity: response.data.main.humidity,
+      description: response.data.weather[0].description,
+      icon: response.data.weather[0].icon,
+      windSpeed: response.data.wind.speed,
+    };
+
+    // 4. Save to cache and return
+    setCache(cacheKey, weatherData);
+    res.json(weatherData);
+
+  } catch (error) {
+    console.error('OpenWeather Error:', error.response?.data || error.message);
+    const status = error.response?.status || 500;
+    res.status(status).json({ error: 'Failed to fetch weather data. Please check your API key or city name.' });
   }
-}
-```
+});
 
-### 1.4 Create Scoped Admin Video Preview Session *(New)*
-- **Endpoint:** `POST /api/v1/admin/videos/:id/preview-token`
-- **Auth:** `Authorization: Bearer <admin-jwt>` *(Admin only)*
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Video preview session created successfully.",
-  "data": {
-    "videoId": "67a1b2c3d4e5f60718293a55",
-    "previewToken": "<15-min-single-video-admin-jwt>",
-    "previewPath": "/admin/videos/67a1b2c3d4e5f60718293a55/preview?previewToken=<15-min-single-video-admin-jwt>",
-    "expiresInSeconds": 900,
-    "expiresAt": "2026-12-14T05:15:00.000Z",
-    "mimeType": "video/mp4",
-    "fileSize": 10485760
-  }
-}
-```
-- **Errors:** `400` (`PREVIEW_NOT_APPLICABLE`), `401` / `403`, `404` (`PREVIEW_FILE_MISSING`), `410` (`PREVIEW_ALREADY_MODERATED` / `PREVIEW_FILE_EXPIRED`).
+// Health check endpoint
+app.get('/health', (req, res) => res.send('Merasaath Weather API is running'));
 
-### 1.5 Stream Private Video Preview with HTTP Range *(New)*
-- **Endpoint:** `GET /api/v1/admin/videos/:id/preview` *(also `HEAD`)*
-- **Auth (either):**
-  - `Authorization: Bearer <admin-jwt>` header, **or**
-  - `?previewToken=<previewToken>` query parameter (scoped strictly to `:id` and `role: 'admin'`)
-- **Request Header (optional):** `Range: bytes=0-1048575`
-- **Payload:** None
-- **Success Response:**
-  - `206 Partial Content` (when `Range` header is sent) or `200 OK` (no `Range` header)
-  - **Response Headers:** `Accept-Ranges: bytes`, `Content-Range: bytes <start>-<end>/<totalSize>`, `Content-Length`, `Content-Type: video/mp4`, `Cache-Control: private, no-store, max-age=0`, `Cross-Origin-Resource-Policy: cross-origin`, `X-Content-Type-Options: nosniff`
-  - **Body:** Binary video stream (empty on `HEAD`)
-- **Errors:** `401` (missing/invalid/expired token), `403` (non-admin or wrong `:id`), `404` (`PREVIEW_FILE_MISSING`), `410` (`PREVIEW_ALREADY_MODERATED` / `PREVIEW_FILE_EXPIRED`), `416` (invalid byte range).
-
-### 1.6 Review / Approve / Reject Video (Updates Privacy & Deletes Retained Preview)
-- **Endpoint:** `PATCH /api/v1/admin/videos/:id/review` *(also `PATCH /api/v1/admin/videos/:id/approve` and `PATCH /api/v1/admin/videos/:id/reject`)*
-- **Auth:** `Authorization: Bearer <admin-jwt>` *(Admin only)*
-- **Payload (Approve):**
-```json
-{
-  "status": "approved",
-  "youtubePrivacyStatus": "public"
-}
-```
-*(Allowed `youtubePrivacyStatus`: `"public" | "unlisted" | "private"`)*
-- **Payload (Reject):**
-```json
-{
-  "status": "rejected",
-  "rejectionReason": "Audio quality does not meet guidelines."
-}
-```
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Video approved and published successfully.",
-  "data": {
-    "id": "67a1b2c3d4e5f60718293a55",
-    "status": "published",
-    "youtubePrivacyStatus": "public",
-    "previewAvailable": false
-  }
-}
-```
-
----
-
-## 2. YouTube Upload & OAuth APIs *(Must Retain Preview While Pending)*
-
-### 2.1 Submit Device Video Upload
-- **Endpoint:** `POST /api/v1/youtube/uploads`
-- **Auth:** `Authorization: Bearer <user-jwt>` *(requires contributor/content_writer/user with `submit_video` permission)*
-- **Payload (`multipart/form-data`):**
-  - `video` *(file)*
-  - `title` *(required)*, `categoryId` *(required)*, `subCategoryId` *(optional/required by client)*
-  - `description`, `language`, `tags` (JSON array), `topicIds` (JSON array), `visibility` (`public|group`), `isPublic`, `groupId`, `groupIds` (JSON array), `isKidsContent`
-- **Requirement:** Uploads to the office YouTube channel as `privacyStatus: "private"` and **retains `temp_file_path` + sets `preview_expires_at` on `youtube_upload_jobs`** while `videos.status === 'pending'` (instead of unlinking immediately).
-- **Response (`202 Accepted`):**
-```json
-{
-  "success": true,
-  "message": "Video upload accepted and queued for processing.",
-  "data": {
-    "video": { "id": "...", "status": "pending", "youtubePrivacyStatus": "private", "uploadStatus": "queued" },
-    "uploadJob": { "id": "...", "status": "queued", "progressPercent": 0 }
-  }
-}
-```
-
-### 2.2 YouTube Channel Status & OAuth Connect
-- `GET /api/v1/youtube/status` *(Auth: Bearer JWT)* → `{ configured, connected, channel, redirectUri }`
-- `GET /api/v1/youtube/oauth/url` *(Auth: Admin Bearer JWT)* → `{ authUrl, redirectUri, expiresAt, scopes }`
-- `GET /api/v1/youtube/oauth/callback` *(Google OAuth callback; `https://devapi.merasaath.com/api/v1/youtube/oauth/callback` must be in Google Cloud Console Authorized Redirect URIs)*
-- `PATCH /api/v1/youtube/videos/:videoId/visibility` *(Auth: Admin / Group Moderator Bearer JWT)*:
-  - **Payload:** `{ "privacyStatus": "private" | "unlisted" | "public" }`
-  - **Response (`200 OK`):** `{ "success": true, "data": { "videoId": "...", "youtubeVideoId": "...", "youtubePrivacyStatus": "unlisted", "securityNotice": null } }`
-
----
-
-## 3. Categories & Subcategories APIs *(Used by Mobile Picker)*
-
-- `GET /api/v1/categories` *(Public, optional `Accept-Language` or `?lang=`)* → Returns array in `data` of active categories (`id`, `name`, `localizedName`, `translations`, `isActive`, `subCategories`).
-- `GET /api/v1/categories/:id/subcategories` *(Public)* → Returns array in `data` of active subcategories for `:id`.
-
----
-
-## 4. Required MySQL Schema Update on `devapi`
-Ensure `youtube_upload_jobs` includes:
-```sql
-ALTER TABLE youtube_upload_jobs ADD COLUMN preview_expires_at DATETIME NULL;
-```
-*(Handled automatically on server boot by `ensureYouTubeUploadSchema` in `src/config/mysql.ts`.)*
+app.listen(PORT, () => {
+  console.log(`Weather Wrapper running on http://localhost:${PORT}`);
+});
