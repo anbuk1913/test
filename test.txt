@@ -1,1 +1,441 @@
-.
+### 1. Group Discovery, Details & Types
+
+#### 1.1 List Dynamic Group Types
+- **Endpoint:** `GET /api/v1/groups/types`
+- **Query Params:** `?includeInactive=true` *(Platform Admin only)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Group types retrieved successfully.",
+  "data": [
+    {
+      "groupTypeId": 3,
+      "code": "CHURCH",
+      "name": "Church",
+      "extensionTable": "church_groups",
+      "isActive": true
+    }
+  ]
+}
+```
+
+#### 1.2 List My Groups & Discoverable Platform Groups
+- **Endpoints:**
+  - `GET /api/v1/groups` *(alias: `GET /api/v1/groups/my-groups`)*
+  - `GET /api/v1/groups/platform`
+- **Query Params:** `?groupTypeId=<number>&search=<string>`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Private groups retrieved successfully.",
+  "data": [
+    {
+      "id": "group-uuid",
+      "name": "St. Marys Parish",
+      "description": "Parish community updates",
+      "imageUrl": "https://...",
+      "groupTypeId": 3,
+      "groupType": "CHURCH",
+      "managementScope": "USER",
+      "joinPolicy": "REQUEST_APPROVAL",
+      "ownerId": "user-uuid",
+      "ownerName": "Arul M",
+      "isActive": true,
+      "memberCount": 14,
+      "myRole": "admin",
+      "myPermissions": ["manage_content", "add_members", "manage_officials"]
+    }
+  ]
+}
+```
+
+#### 1.3 Get Group Details (Including Members & Extension Data)
+- **Endpoint:** `GET /api/v1/groups/:id`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Private group retrieved successfully.",
+  "data": {
+    "id": "group-uuid",
+    "name": "St. Marys Parish",
+    "description": "Parish community updates",
+    "imageUrl": "https://...",
+    "groupType": "CHURCH",
+    "groupTypeId": 3,
+    "managementScope": "USER",
+    "joinPolicy": "REQUEST_APPROVAL",
+    "ownerId": "user-uuid",
+    "isActive": true,
+    "memberCount": 2,
+    "isMember": true,
+    "myRole": "owner",
+    "myPermissions": [],
+    "settings": {
+      "allowMemberPosts": true,
+      "allowMemberComments": true,
+      "requirePostApproval": false,
+      "requireContentApproval": true,
+      "allowAdminContentApproval": false
+    },
+    "extensionData": {
+      "churchName": "St. Marys",
+      "location": "Chennai"
+    },
+    "members": [
+      {
+        "id": "gm-uuid",
+        "groupId": "group-uuid",
+        "userId": "user-uuid",
+        "fullName": "Arul M",
+        "email": "arul@example.com",
+        "avatarUrl": "https://.../avatar.jpg",
+        "userRole": "user",
+        "roleId": 1,
+        "roleName": "Owner",
+        "role": "owner",
+        "permissions": [],
+        "joinedAt": "2026-12-10T10:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+---
+
+### 2. Members & Friendly User Profiles
+
+#### 2.1 List Group Members (with Profile Picture URL `avatarUrl`)
+- **Endpoint:** `GET /api/v1/groups/:id/members`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Group members retrieved successfully.",
+  "data": [
+    {
+      "id": "gm-uuid",
+      "groupId": "group-uuid",
+      "userId": "user-uuid",
+      "fullName": "Priya Nair",
+      "email": "priya@example.com",
+      "avatarUrl": "https://.../uploads/avatars/priya.jpg",
+      "userRole": "user",
+      "roleId": 4,
+      "roleName": "Group Content Admin",
+      "role": "content_admin",
+      "permissions": ["approve_content", "manage_content", "moderate_posts", "moderate_comments"],
+      "joinedAt": "2026-12-11T08:30:00.000Z"
+    }
+  ]
+}
+```
+
+#### 2.2 Search Registered Users to Invite
+- **Endpoint:** `GET /api/v1/groups/:id/users/search?email=<min2chars>`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Users retrieved successfully.",
+  "data": [
+    {
+      "id": "user-uuid",
+      "fullName": "Kiran Kumar",
+      "email": "kiran@example.com",
+      "role": "user",
+      "avatarUrl": null,
+      "alreadyMember": false,
+      "hasPendingInvite": false
+    }
+  ]
+}
+```
+
+#### 2.3 Add Member / Update Member Role & Permissions / Remove Member
+- **Add Member:** `POST /api/v1/groups/:id/members`
+  - **Payload:**
+    ```json
+    {
+      "userId": "user-uuid",
+      "role": "content_admin",
+      "roleId": 4,
+      "permissions": ["approve_content", "manage_content", "moderate_posts"]
+    }
+    ```
+  - **Response (`201 Created`):** `{ "success": true, "message": "Member added to private group.", "data": { ...member } }`
+- **Update Role:** `PATCH /api/v1/groups/:id/members/:userId`
+  - **Payload:** `{ "role": "admin", "permissions": ["manage_content", "add_members", "manage_officials"] }`
+- **Remove Member:** `DELETE /api/v1/groups/:id/members/:userId`
+
+---
+
+### 3. Screening Questions & Join Requests Flow
+
+#### 3.1 Get Group Screening Questions (Member & Prospective Applicant Access)
+- **Endpoint:** `GET /api/v1/groups/:id/screening-questions`
+- **Access:** Active group members, Platform Admin, or any authenticated user for active `PLATFORM`, `OPEN`, or `REQUEST_APPROVAL` groups *(returns `403` for non-members on `INVITE_ONLY` user groups)*.
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Group screening questions retrieved successfully.",
+  "data": [
+    {
+      "id": "sq-uuid",
+      "groupId": "group-uuid",
+      "questionText": "Why would you like to join this group?",
+      "isRequired": true,
+      "displayOrder": 1,
+      "isActive": true
+    }
+  ]
+}
+```
+
+#### 3.2 Configure Screening Questions *(Group Owner / Authorized Group Admin)*
+- **Endpoint:** `PUT /api/v1/groups/:id/screening-questions`
+- **Payload:**
+```json
+{
+  "questions": [
+    {
+      "questionText": "What is your home chapter or neighborhood?",
+      "isRequired": true,
+      "displayOrder": 1
+    }
+  ]
+}
+```
+- **Response (`200 OK`):** `{ "success": true, "message": "Group screening questions saved successfully.", "data": [ ... ] }`
+
+#### 3.3 Submit Join Request (or Auto-Join Open Group)
+- **Endpoint:** `POST /api/v1/groups/:id/join-requests`
+- **Payload:**
+```json
+{
+  "message": "Excited to join and contribute.",
+  "answers": [
+    {
+      "questionId": "sq-uuid",
+      "answerText": "Chennai Chapter"
+    }
+  ]
+}
+```
+- **Response (`201 Created`):**
+```json
+{
+  "success": true,
+  "message": "Join request submitted successfully.",
+  "data": {
+    "id": "req-uuid",
+    "status": "PENDING"
+  }
+}
+```
+*(Returns `422` if a required screening question is unanswered; returns `"status": "APPROVED"` immediately if `joinPolicy` is `"OPEN"`.)*
+
+#### 3.4 List My Join Requests
+- **Endpoint:** `GET /api/v1/groups/join-requests/my`
+- **Payload:** None
+- **Response (`200 OK`):** `{ "success": true, "message": "Join requests retrieved.", "data": [ ... ] }`
+
+#### 3.5 List & Review Group Join Requests *(Group Owner / Authorized Group Admin)*
+- **List:** `GET /api/v1/groups/:id/join-requests?status=PENDING`
+- **Review:** `POST /api/v1/groups/:id/join-requests/:requestId/review`
+  - **Payload (Approve / Reject):**
+    ```json
+    {
+      "decision": "APPROVED",
+      "rejectionReason": "Optional reason when decision is REJECTED"
+    }
+    ```
+  - **Response (`200 OK`):** `{ "success": true, "message": "Group join request reviewed successfully.", "data": { ... } }`
+
+---
+
+### 4. Group Officials & Invitations (QR / Email / SMS)
+
+#### 4.1 List, Create, Update & Delete Group Officials
+- **List:** `GET /api/v1/groups/:id/officials` *(Members)*
+- **Create:** `POST /api/v1/groups/:id/officials` *(Owner / authorized Group Admin)*
+  - **Payload:**
+    ```json
+    {
+      "name": "Ramesh Iyer",
+      "designation": "President",
+      "email": "ramesh@example.com",
+      "phone": "+919876543210",
+      "bio": "Coordinating weekend sessions",
+      "tenureStart": "2026-01-01",
+      "tenureEnd": "2027-12-31",
+      "displayOrder": 1
+    }
+    ```
+  - **Response (`201 Created`):** `{ "success": true, "message": "Group official created successfully.", "data": { ...official } }`
+- **Update:** `PATCH /api/v1/groups/:id/officials/:officialId`
+- **Delete:** `DELETE /api/v1/groups/:id/officials/:officialId`
+
+#### 4.2 Generate QR Invite Code *(Owner / Authorized Group Admin)*
+- **Endpoint:** `POST /api/v1/groups/:id/invite-qr`
+- **Payload:**
+```json
+{
+  "role": "member",
+  "message": "Scan to join our community group"
+}
+```
+- **Response (`201 Created`):**
+```json
+{
+  "success": true,
+  "message": "QR invitation generated successfully.",
+  "data": {
+    "invitationId": "inv-uuid",
+    "groupId": "group-uuid",
+    "groupName": "St. Marys Parish",
+    "inviteCode": "GRP-ABCD1234",
+    "qrPayload": "merasathi://groups/join?groupId=group-uuid&code=GRP-ABCD1234",
+    "shareUrl": "merasathi://groups/join?groupId=group-uuid&code=GRP-ABCD1234",
+    "role": "member",
+    "roleId": 3,
+    "expiresAt": "2026-12-17T15:00:00.000Z"
+  }
+}
+```
+
+---
+
+### 5. Role Dashboards, Capabilities, Settings & Content Approval
+
+#### 5.1 List User's Assigned Admin / Content-Admin Groups
+- **Endpoint:** `GET /api/v1/groups/content-admin/dashboard`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Assigned group roles summary retrieved successfully.",
+  "data": {
+    "isPlatformAdmin": false,
+    "hasAnyGroupAdminAccess": true,
+    "hasAnyContentAdminAccess": true,
+    "groups": [
+      {
+        "id": "group-uuid",
+        "name": "St. Marys Parish",
+        "myRole": "admin",
+        "capabilities": {
+          "canViewAdminDashboard": true,
+          "canViewContentDashboard": true,
+          "canApproveContent": false,
+          "canManageOfficials": true,
+          "canManageJoinRequests": true,
+          "canManageGroupSettings": true
+        }
+      }
+    ]
+  }
+}
+```
+
+#### 5.2 Group Admin Dashboard *(Owner / Group Admin only; `403` for Content Admin)*
+- **Endpoint:** `GET /api/v1/groups/:id/dashboard`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Group Admin dashboard retrieved successfully.",
+  "data": {
+    "group": { "id": "group-uuid", "name": "St. Marys Parish" },
+    "membership": { "role": "admin", "roleId": 2, "permissions": [] },
+    "settings": {
+      "allowMemberPosts": true,
+      "allowMemberComments": true,
+      "requirePostApproval": false,
+      "requireContentApproval": true,
+      "allowAdminContentApproval": false
+    },
+    "capabilities": { "canViewAdminDashboard": true },
+    "stats": {
+      "totalMembers": 14,
+      "ownerCount": 1,
+      "groupAdminCount": 2,
+      "contentAdminCount": 1,
+      "pendingJoinRequests": 3,
+      "pendingInvitations": 1,
+      "totalOfficials": 2,
+      "totalPosts": 10,
+      "pendingPosts": 1,
+      "upcomingEvents": 2,
+      "totalContent": 8,
+      "pendingContentApprovals": 2,
+      "approvedContentCount": 5,
+      "rejectedContentCount": 1
+    },
+    "recentActivities": []
+  }
+}
+```
+
+#### 5.3 Group Content Approval Dashboard *(Content Admin / Owner / Authorized Admin)*
+- **Endpoint:** `GET /api/v1/groups/:id/content-dashboard`
+- **Query Params:** `?status=pending|approved|rejected|all&type=all|video|document|content_page|image|binary|post&search=&page=1&limit=20`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Group content approval dashboard retrieved successfully.",
+  "data": {
+    "group": { "id": "group-uuid", "name": "St. Marys Parish" },
+    "membership": { "role": "content_admin", "roleId": 4, "permissions": ["approve_content"] },
+    "settings": { "allowAdminContentApproval": false },
+    "capabilities": { "canViewContentDashboard": true, "canApproveContent": true },
+    "summary": { "pending": 2, "approved": 5, "rejected": 1, "total": 8 },
+    "items": [],
+    "meta": {
+      "currentPage": 1,
+      "limit": 20,
+      "totalItems": 2,
+      "totalPages": 1,
+      "hasNextPage": false,
+      "hasPrevPage": false
+    },
+    "recentHistory": []
+  }
+}
+```
+
+#### 5.4 Review Group Content & Post Moderation
+- **Review Content (`video` / `document` / `content_page` / `image` / `binary`):**
+  - `PATCH /api/v1/groups/:id/content/:contentType/:contentId/review`
+  - **Payload:**
+    ```json
+    {
+      "decision": "approved",
+      "reason": "Optional or required rejection feedback",
+      "youtubePrivacyStatus": "unlisted"
+    }
+    ```
+  - **Response (`200 OK`):** `{ "success": true, "message": "Group content approved successfully.", "data": { ... } }`
+- **Moderate Group Post:** `PATCH /api/v1/groups/:id/posts/:postId/moderate`
+- **Moderate Post Comment:** `PATCH /api/v1/groups/:id/posts/:postId/comments/:commentId/moderate`
+- **Group Settings:**
+  - `GET /api/v1/groups/:id/settings`
+  - `PATCH /api/v1/groups/:id/settings` *(Payload: `allowMemberPosts`, `allowMemberComments`, `requirePostApproval`, `requireContentApproval`, `allowAdminContentApproval`, `joinPolicy`: `'INVITE_ONLY' | 'REQUEST_APPROVAL' | 'OPEN'`)*
+- **Group Notifications & Capabilities:**
+  - `GET /api/v1/groups/:id/capabilities`
+  - `GET /api/v1/groups/:id/notifications?page=1&limit=20`
+  - `GET /api/v1/groups/:id/approval-history?page=1&limit=20&contentType=`
