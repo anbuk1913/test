@@ -1,362 +1,119 @@
-### 1. Profile Location APIs (Authenticated Self-Scoped)
+1. Save YouTube Search History
+Method & Path: POST /api/v1/youtube/search-history
+Request Payload:
+json
+{
+  "searchQuery": "Christian worship songs",
+  "idempotencyKey": "yt-req-6f2a9c40-9b1c-4c3e",
+  "results": [
+    {
+      "youtubeVideoId": "dQw4w9WgXcQ",
+      "title": "Example Worship Song",
+      "description": "Example video description",
+      "videoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "thumbnailUrl": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+      "channelId": "UC1234567890",
+      "channelName": "Example Channel",
+      "duration": "4:32",
+      "publishedAt": "2026-12-10T10:00:00.000Z"
+    }
+  ]
+}
 
-#### 1.1 Get Saved Profile Location
-- **Endpoint:** `GET /api/v1/users/me/location/profile`
-- **Auth:** `Authorization: Bearer <jwt>` *(Required)*
-- **Payload:** None
-- **Success Response (`200 OK`):**
-```json
+(Validation: searchQuery 1–200 chars required; results 0–50 items, each with valid 11-char youtubeVideoId and title; canonical https://www.youtube.com/watch?v=VIDEO_ID is enforced server-side. Duplicate network retries with the same idempotencyKey or rapid identical payload within 5s return 200 OK without creating a duplicate row; separate searches of the same keyword later create a new entry with a new searchedAt.)
+
+Success Response (201 Created / 200 OK on idempotent retry):
+json
 {
   "success": true,
-  "message": "Profile location retrieved successfully.",
+  "message": "YouTube search history saved successfully",
   "data": {
-    "city": "Chennai",
-    "state": "Tamil Nadu",
-    "postalCode": "600001",
-    "country": "India",
-    "hasSavedLocation": true,
-    "locationServicesEnabled": true,
-    "locationPermissionStatus": "undetermined"
+    "searchHistoryId": "history123",
+    "searchQuery": "Christian worship songs",
+    "resultsCount": 1,
+    "searchedAt": "2026-12-15T12:00:00.000Z"
   }
 }
-```
-*(When not set yet: `city`, `state`, `postalCode`, `country` are `null`, and `hasSavedLocation` is `false`.)*
-- **Error Responses:** `401 Unauthorized`, `404 User not found or account is deactivated.`
-
----
-
-#### 1.2 Save or Update Profile Location
-- **Endpoint:** `PUT /api/v1/users/me/location/profile` *(also accepts `PATCH`)*
-- **Auth:** `Authorization: Bearer <jwt>` *(Required)*
-- **Payload:**
-```json
-{
-  "city": "Chennai",
-  "state": "Tamil Nadu",
-  "postalCode": "600001",
-  "country": "India"
-}
-```
-*(All fields optional, at least one required; street address/house number is never required. `postalCode` is validated by `country`: e.g. 6 digits for India, 5 or ZIP+4 for US, `A1A 1A1` uppercase-normalized for Canada, UK postcode for UK, 4 digits for Australia.)*
-- **Success Response (`200 OK`):**
-```json
+Error Responses: 401 Unauthorized, 422 Validation failed (errors map for empty searchQuery or invalid video fields).
+2. Get User YouTube Search History (Paginated)
+Method & Path: GET /api/v1/youtube/search-history?page=1&limit=20
+Query Params: page (default 1, min 1), limit (default 20, range 1–50)
+Payload: None
+Success Response (200 OK, sorted searched_at DESC):
+json
 {
   "success": true,
-  "message": "Profile location updated successfully.",
+  "message": "Search history retrieved successfully",
   "data": {
-    "city": "Chennai",
-    "state": "Tamil Nadu",
-    "postalCode": "600001",
-    "country": "India",
-    "hasSavedLocation": true,
-    "locationServicesEnabled": true,
-    "locationPermissionStatus": "undetermined"
-  }
-}
-```
-- **Error Responses:**
-  - `422 Validation failed` — invalid postal/ZIP format for the selected country or missing all fields:
-  ```json
-  {
-    "success": false,
-    "message": "Validation failed",
-    "errors": {
-      "postalCode": "Please enter a valid PIN Code for India (6 digits (e.g. 600001))."
+    "items": [
+      {
+        "searchHistoryId": "history123",
+        "searchQuery": "Christian worship songs",
+        "resultsCount": 1,
+        "searchedAt": "2026-12-15T12:00:00.000Z"
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 20,
+      "total": 1,
+      "totalPages": 1
     }
   }
-  ```
-
----
-
-#### 1.3 Reset Saved Profile Location
-- **Endpoint:** `DELETE /api/v1/users/me/location/profile`
-- **Auth:** `Authorization: Bearer <jwt>` *(Required)*
-- **Payload:** None
-- **Success Response (`200 OK`):**
-```json
+}
+Error Responses: 401 Unauthorized, 422 Validation failed (invalid page/limit).
+3. Get Search History Details (Stored Videos in Original Order)
+Method & Path: GET /api/v1/youtube/search-history/:historyId
+Payload: None
+Success Response (200 OK):
+json
 {
   "success": true,
-  "message": "Saved profile location cleared successfully.",
+  "message": "Search history details retrieved successfully",
   "data": {
-    "city": null,
-    "state": null,
-    "postalCode": null,
-    "country": null,
-    "hasSavedLocation": false,
-    "locationServicesEnabled": true,
-    "locationPermissionStatus": "undetermined"
-  }
-}
-```
-
----
-
-#### 1.4 Update Full Profile (Includes Location Fields)
-The existing profile endpoints also return and accept the optional location fields (`city`, `state`, `postalCode`, `country`):
-- **Get Profile:** `GET /api/v1/users/me`
-- **Update Profile:** `PATCH /api/v1/users/me`
-- **Payload (relevant fields):**
-```json
-{
-  "fullName": "Jino Kumar",
-  "city": "Austin",
-  "state": "Texas",
-  "postalCode": "78701",
-  "country": "United States"
-}
-```
-- **Success Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Profile updated successfully.",
-  "data": {
-    "id": "user-id",
-    "fullName": "Jino Kumar",
-    "email": "jino@example.com",
-    "city": "Austin",
-    "state": "Texas",
-    "postalCode": "78701",
-    "country": "United States",
-    "role": "user"
-  }
-}
-```
-
----
-
-### 2. Location Preferences APIs (Authenticated Self-Scoped)
-
-#### 2.1 Get Location Preferences
-- **Endpoint:** `GET /api/v1/users/me/location/preferences`
-- **Auth:** `Authorization: Bearer <jwt>` *(Required)*
-- **Payload:** None
-- **Success Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Location preferences retrieved successfully.",
-  "data": {
-    "locationServicesEnabled": true,
-    "locationTrackingEnabled": false,
-    "locationMinIntervalSeconds": 60,
-    "locationDistanceThresholdMeters": 50,
-    "locationPermissionStatus": "undetermined",
-    "locationRetentionDays": 90
-  }
-}
-```
-
-#### 2.2 Update Location Preferences (Enable/Disable Services & Permission Status)
-- **Endpoint:** `PATCH /api/v1/users/me/location/preferences`
-- **Auth:** `Authorization: Bearer <jwt>` *(Required)*
-- **Payload:**
-```json
-{
-  "locationServicesEnabled": true,
-  "locationPermissionStatus": "granted"
-}
-```
-*(Valid `locationPermissionStatus`: `"undetermined" | "granted" | "denied" | "permanently_denied"`.)*
-- **Success Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Location preferences updated successfully.",
-  "data": {
-    "locationServicesEnabled": true,
-    "locationTrackingEnabled": false,
-    "locationMinIntervalSeconds": 60,
-    "locationDistanceThresholdMeters": 50,
-    "locationPermissionStatus": "granted",
-    "locationRetentionDays": 90
-  }
-}
-```
-
----
-
-### 3. Weather API (Public / Optional Auth)
-
-Matches [postman_weather.json](file:///c:/Users/arulm/Downloads/postman_weather.json):
-- **Endpoint:** `GET /api/v1/weather`
-- **Auth:** Optional (`Authorization: Bearer <jwt>` optional; guest access supported)
-- **Query Parameters:**
-  - Option A (GPS coordinates): `?lat=13.0827&lon=80.2707`
-  - Option B (City / ZIP): `?city=Chennai` *(optional `&postalCode=600001&country=India`)*
-  - Option C (No query params): If authenticated with saved profile location & `locationServicesEnabled: true`, uses saved profile `city`/`postalCode`/`country`; otherwise returns `422 VALIDATION_ERROR`.
-- **Rate Limit:** 60 requests / 15 minutes per IP (`429 TOO_MANY_REQUESTS`)
-- **Cache:** 10 minutes in-memory
-- **Payload:** None
-- **Success Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Weather retrieved successfully.",
-  "data": {
-    "city": "Chennai",
-    "country": "IN",
-    "temperature": 29.4,
-    "feelsLike": 32.1,
-    "humidity": 70,
-    "description": "scattered clouds",
-    "icon": "03d",
-    "iconUrl": "https://openweathermap.org/img/wn/03d@2x.png",
-    "windSpeed": 4.1,
-    "units": "metric",
-    "fetchedAt": "2026-12-15T12:30:00.000Z"
-  }
-}
-```
-- **Error Responses:**
-  - `422` (`code: "VALIDATION_ERROR"`) — e.g. missing location, `lat` without `lon` (`errors: [{ "path": "query.lon", ... }]`), or out-of-range coordinates
-  - `404` (`code: "CITY_NOT_FOUND"`) — city not recognized by OpenWeather
-  - `503` (`code: "WEATHER_NOT_CONFIGURED"` / `"WEATHER_UNAVAILABLE"`) — `OPENWEATHER_API_KEY` missing/invalid
-  - `502` (`code: "WEATHER_UPSTREAM_ERROR"`) — upstream request failure
-
----
-
-### 4. General & Nearby Location-Based Services APIs
-
-#### 4.1 General Location Services (Profile-Based First, No GPS Required)
-Used for weather, local events, matching community groups, city highlights, and civic/public service info.
-- **Endpoint:** `GET /api/v1/location-services/general`
-- **Auth:** Optional (`Authorization: Bearer <jwt>` optional)
-- **Query Parameters (all optional):**
-  - `?city=Chennai&state=Tamil%20Nadu&postalCode=600001&country=India` *(temporary city lookup)*
-  - `?lat=13.0827&lon=80.2707` *(optional explicit GPS override without modifying saved profile)*
-  - If omitted and authenticated, automatically resolves from saved Profile Location (`source: "profile"`).
-- **Payload:** None
-- **Success Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "General location-based services retrieved successfully.",
-  "data": {
-    "locationUsed": {
-      "source": "profile",
-      "city": "Chennai",
-      "state": "Tamil Nadu",
-      "postalCode": "600001",
-      "country": "India",
-      "locationServicesEnabled": true
-    },
-    "weather": {
-      "city": "Chennai",
-      "country": "IN",
-      "temperature": 29.4,
-      "feelsLike": 32.1,
-      "humidity": 70,
-      "description": "scattered clouds",
-      "icon": "03d",
-      "iconUrl": "https://openweathermap.org/img/wn/03d@2x.png",
-      "windSpeed": 4.1,
-      "units": "metric",
-      "fetchedAt": "2026-12-15T12:30:00.000Z"
-    },
-    "weatherNotice": null,
-    "localEvents": [
+    "searchHistoryId": "history123",
+    "searchQuery": "Christian worship songs",
+    "resultsCount": 1,
+    "searchedAt": "2026-12-15T12:00:00.000Z",
+    "videos": [
       {
-        "id": "event-uuid",
-        "groupId": "group-uuid",
-        "groupName": "Chennai Community Hub",
-        "title": "Weekend Cultural Meetup",
-        "description": "Open community gathering",
-        "eventMode": "in_person",
-        "locationText": "Anna Nagar, Chennai",
-        "startsAt": "2026-12-20T10:00:00.000Z",
-        "endsAt": "2026-12-20T12:00:00.000Z",
-        "timezone": "Asia/Kolkata",
-        "matchedByLocation": true
-      }
-    ],
-    "communityGroups": [
-      {
-        "id": "group-uuid",
-        "name": "Chennai Community Hub",
-        "description": "Local updates and events",
-        "groupTypeCode": "COMMUNITY",
-        "groupTypeName": "Community Group",
-        "joinPolicy": "OPEN",
-        "imageUrl": null,
-        "locationLabel": "Chennai, Tamil Nadu",
-        "matchedByLocation": true
-      }
-    ],
-    "cityHighlights": [
-      {
-        "id": "city-community-overview",
-        "title": "Chennai Community Hub",
-        "category": "city_highlight",
-        "summary": "Explore active MeraSaath groups, cultural gatherings, and upcoming events near Chennai, Tamil Nadu, India.",
-        "locationLabel": "Chennai, Tamil Nadu, India"
-      }
-    ],
-    "publicServices": [
-      {
-        "id": "civic-municipal-services",
-        "title": "Chennai Municipal & Civic Services",
-        "category": "public_service",
-        "summary": "Check local civic announcements, transit updates, and utility advisories relevant to Chennai, Tamil Nadu, India.",
-        "locationLabel": "Chennai, Tamil Nadu, India"
+        "youtubeVideoId": "dQw4w9WgXcQ",
+        "title": "Example Worship Song",
+        "description": "Example video description",
+        "videoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        "thumbnailUrl": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+        "channelId": "UC1234567890",
+        "channelName": "Example Channel",
+        "duration": "4:32",
+        "publishedAt": "2026-12-10T10:00:00.000Z"
       }
     ]
   }
 }
-```
-
----
-
-#### 4.2 On-Demand Nearby Services (Transient GPS Only, Never Stored)
-Used after explicit per-service user consent for nearby gas stations, stores, attractions, services, or events. Coordinates are never persisted in `user_location_history` or `users`.
-- **Endpoint:** `GET /api/v1/location-services/nearby`
-- **Auth:** Optional (`Authorization: Bearer <jwt>` optional)
-- **Query Parameters:**
-  - `lat` *(required, `-90` to `90`)*
-  - `lon` *(required, `-180` to `180`)*
-  - `category` *(required: `gas_stations` | `convenience_stores` | `places_attractions` | `nearby_services` | `nearby_events`)*
-  - `radiusKm` *(optional, default `5`, range `1`–`25`)*
-- **Example Request:**
-  `GET /api/v1/location-services/nearby?lat=13.0827&lon=80.2707&category=gas_stations&radiusKm=5`
-- **Payload:** None
-- **Success Response (`200 OK`):**
-```json
+Error Responses: 400 Invalid history ID, 401 Unauthorized, 404 Search history record not found (including cross-user attempts).
+4. Delete Individual Search History
+Method & Path: DELETE /api/v1/youtube/search-history/:historyId
+Payload: None
+Success Response (200 OK):
+json
 {
   "success": true,
-  "message": "Nearby services retrieved successfully.",
+  "message": "YouTube search history item deleted successfully.",
   "data": {
-    "category": "gas_stations",
-    "radiusKm": 5,
-    "coordinatesUsed": {
-      "latitude": 13.0827,
-      "longitude": 80.2707,
-      "persisted": false
-    },
-    "items": [
-      {
-        "id": "node-12345678",
-        "name": "IndianOil Fuel Station",
-        "category": "gas_stations",
-        "categoryLabel": "Gas Station",
-        "addressSummary": "Anna Salai, Chennai, 600002",
-        "latitude": 13.0812,
-        "longitude": 80.2725,
-        "distanceMeters": 256,
-        "source": "openstreetmap"
-      }
-    ],
-    "notice": null
+    "deletedId": "history123"
   }
 }
-```
-- **Error Responses:**
-  - `422` (`code: "VALIDATION_ERROR"`) — invalid `lat`, `lon`, or `category`
-  - `502` / `503` (`code: "NEARBY_PROVIDER_ERROR"` / `"NEARBY_PROVIDER_UNAVAILABLE"`) — OpenStreetMap Overpass provider timeout or network failure
-
----
-
-### Server Environment Variable Required for Weather
-In `ContentStream-Backend/.env`:
-```env
-OPENWEATHER_API_KEY=<your-openweathermap-api-key>
-```
+Error Responses: 400 Invalid history ID, 401 Unauthorized, 404 Search history record not found.
+5. Clear All YouTube Search History
+Method & Path: DELETE /api/v1/youtube/search-history
+Payload: None
+Success Response (200 OK):
+json
+{
+  "success": true,
+  "message": "All YouTube search history cleared successfully.",
+  "data": {
+    "clearedCount": 5
+  }
+}
+Error Responses: 401 Unauthorized.
