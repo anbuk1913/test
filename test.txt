@@ -1,160 +1,756 @@
-1.Groomer-account-created 
+### 1. Assign Application Content Admin Role *(Super Admin Only)*
 
-TEMP-0058
+- **Endpoint:** `PATCH /api/v1/admin/users/:id/role`
+- **Auth:** `Authorization: Bearer <super-admin-jwt>` *(Role: `admin`)*
+- **Payload:**
+```json
+{
+  "role": "application_content_admin",
+  "permissions": []
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "User role updated successfully.",
+  "data": {
+    "id": "user-uuid",
+    "fullName": "Arul Moderator",
+    "email": "moderator@merasaath.com",
+    "role": "application_content_admin",
+    "permissions": [],
+    "accountStatus": "active"
+  }
+}
+```
+
+---
+
+### 2. Application Content Admin Dashboard
+
+- **Endpoint:** `GET /api/v1/app-content-admin/dashboard`
+- **Auth:** `Authorization: Bearer <jwt>` *(Roles: `application_content_admin`, `admin`)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Application content admin dashboard retrieved successfully.",
+  "data": {
+    "metrics": {
+      "total": 42,
+      "pending": 6,
+      "published": 31,
+      "rejected": 3,
+      "unpublished": 2,
+      "featured": 4,
+      "pendingByType": { "VIDEO": 3, "TEXT": 1, "IMAGE": 1, "BINARY": 1 },
+      "publishedByType": { "VIDEO": 18, "TEXT": 7, "IMAGE": 4, "BINARY": 2 }
+    },
+    "reports": {
+      "total": 5,
+      "open": 2,
+      "underReview": 1,
+      "resolved": 2
+    },
+    "layouts": [
+      {
+        "screenKey": "home",
+        "status": "published",
+        "version": 3,
+        "title": "Home Screen Layout",
+        "updatedAt": "2026-12-15T05:10:00.000Z",
+        "publishedAt": "2026-12-15T05:12:00.000Z"
+      }
+    ],
+    "recentModeration": [
+      {
+        "id": "hist-uuid",
+        "contentType": "VIDEO",
+        "contentId": "content-uuid",
+        "contentTitle": "Community Health Talk",
+        "action": "approved",
+        "actorName": "Arul Moderator",
+        "actorRole": "application_content_admin",
+        "previousStatus": "pending",
+        "newStatus": "published",
+        "reason": null,
+        "createdAt": "2026-12-15T05:05:00.000Z"
+      }
+    ],
+    "recentLayoutChanges": [
+      {
+        "id": "lh-uuid",
+        "screenKey": "home",
+        "action": "publish",
+        "actorName": "Arul Moderator",
+        "actorRole": "application_content_admin",
+        "note": "Published version 3",
+        "createdAt": "2026-12-15T05:12:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+---
+
+### 3. Unified Content Moderation Queue & Actions
+
+#### 3.1 List Application Content Queue *(Supports Public-Only Picker for MS-F014)*
+- **Endpoint:** `GET /api/v1/app-content-admin/contents`
+- **Auth:** `Authorization: Bearer <jwt>` *(Roles: `application_content_admin`, `admin`)*
+- **Query Params:**
+  - `contentType`: `ALL | VIDEO | TEXT | IMAGE | BINARY`
+  - `status`: `pending | published | approved | rejected | unpublished | all`
+  - `categoryId`: `<category-uuid>`
+  - `featuredOnly`: `true | false`
+  - `publicOnly`: `true | false` *(Pass `true` when picking approved public items for MS-F014 layouts)*
+  - `search`: `<keyword>`
+  - `page`, `limit`, `sort`: `newest | oldest | mostViewed`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Application content queue retrieved successfully.",
+  "data": {
+    "items": [
+      {
+        "id": "content-uuid",
+        "contentType": "VIDEO",
+        "legacyType": "video",
+        "title": "Community Orientation",
+        "description": "Introduction session",
+        "categoryId": "cat-uuid",
+        "categoryName": "Education",
+        "language": "en",
+        "contributorId": "user-uuid",
+        "contributorName": "Priya Nair",
+        "isPublic": true,
+        "visibility": "public",
+        "status": "pending",
+        "approvalScope": "platform",
+        "rejectionReason": null,
+        "isFeatured": false,
+        "views": 0,
+        "createdAt": "2026-12-15T04:00:00.000Z",
+        "video": {
+          "sourceType": "youtube_link",
+          "youtubeUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+          "youtubeVideoId": "dQw4w9WgXcQ",
+          "thumbnailUrl": "https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+          "duration": "05:30",
+          "youtubePrivacyStatus": "public"
+        }
+      }
+    ],
+    "meta": {
+      "currentPage": 1,
+      "totalPages": 1,
+      "totalItems": 1,
+      "limit": 20,
+      "hasNextPage": false,
+      "hasPrevPage": false
+    }
+  }
+}
+```
+
+#### 3.2 Approve / Reject / Unpublish Content
+- **Endpoint:** `PATCH /api/v1/app-content-admin/contents/:type/:id/review` *(also `PATCH /api/v1/app-content-admin/contents/:id/review`)*
+- **Path `:type`:** `VIDEO | TEXT | IMAGE | BINARY`
+- **Auth:** `Authorization: Bearer <jwt>` *(Roles: `application_content_admin`, `admin`; returns `403` on private `user_group`-only content)*
+- **Payload (Approve & Publish):**
+```json
+{
+  "status": "approved",
+  "youtubePrivacyStatus": "public"
+}
+```
+- **Payload (Reject — min 5 chars reason):**
+```json
+{
+  "status": "rejected",
+  "rejectionReason": "Audio clarity does not meet public content guidelines."
+}
+```
+- **Payload (Unpublish):**
+```json
+{
+  "status": "unpublished",
+  "reason": "Temporarily unpublished for editorial update."
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Content moderation review applied successfully.",
+  "data": {
+    "id": "content-uuid",
+    "contentType": "VIDEO",
+    "title": "Community Orientation",
+    "status": "published",
+    "isPublic": true,
+    "isFeatured": false
+  }
+}
+```
+
+#### 3.3 Update Public Visibility, Featured Spotlight & Takedown Status
+- **Endpoint:** `PATCH /api/v1/app-content-admin/contents/:type/:id/visibility` *(also `PATCH /api/v1/app-content-admin/contents/:id/visibility`)*
+- **Auth:** `Authorization: Bearer <jwt>` *(Roles: `application_content_admin`, `admin`)*
+- **Payload:**
+```json
+{
+  "isPublic": true,
+  "isFeatured": true,
+  "status": "published",
+  "reason": "Selected for featured spotlight"
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Content visibility and featured status updated successfully.",
+  "data": {
+    "id": "content-uuid",
+    "contentType": "VIDEO",
+    "title": "Community Orientation",
+    "isPublic": true,
+    "isFeatured": true,
+    "status": "published"
+  }
+}
+```
+*(Returns `422` if `isFeatured: true` is requested on non-public or unapproved content.)*
+
+#### 3.4 Moderation Audit History
+- **Endpoint:** `GET /api/v1/app-content-admin/moderation-history`
+- **Query Params:** `?page=1&limit=20&contentType=VIDEO&action=approved`
+- **Auth:** `Authorization: Bearer <jwt>` *(Roles: `application_content_admin`, `admin`)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Moderation audit history retrieved successfully.",
+  "data": {
+    "items": [
+      {
+        "id": "audit-uuid",
+        "contentType": "VIDEO",
+        "contentId": "content-uuid",
+        "contentTitle": "Community Orientation",
+        "scope": "platform",
+        "actor": { "id": "user-uuid", "fullName": "Arul Moderator" },
+        "actorRole": "application_content_admin",
+        "action": "visibility_updated",
+        "previousStatus": "published",
+        "newStatus": "published",
+        "reason": "Selected for featured spotlight",
+        "createdAt": "2026-12-15T05:15:00.000Z"
+      }
+    ],
+    "meta": {
+      "currentPage": 1,
+      "totalPages": 1,
+      "totalItems": 1,
+      "limit": 20,
+      "hasNextPage": false,
+      "hasPrevPage": false
+    }
+  }
+}
+```
+
+---
+
+### 4. Content Reporting & Moderation Resolution
+
+#### 4.1 Submit Content Report *(Authenticated User)*
+- **Endpoint:** `POST /api/v1/contents/:type/:id/report` *(also `POST /api/v1/contents/:id/report`)*
+- **Path `:type`:** `VIDEO | TEXT | IMAGE | BINARY`
+- **Auth:** `Authorization: Bearer <user-jwt>`
+- **Payload:**
+```json
+{
+  "reasonCategory": "inappropriate",
+  "reasonDetails": "Contains misleading claims in section 2."
+}
+```
+*(Allowed `reasonCategory`: `"spam" | "inappropriate" | "copyright" | "misinformation" | "harassment" | "other"`)*
+- **Response (`201 Created`):**
+```json
+{
+  "success": true,
+  "message": "Thank you. Content report submitted for review.",
+  "data": {
+    "id": "report-uuid",
+    "contentType": "IMAGE",
+    "contentId": "content-uuid",
+    "reasonCategory": "inappropriate",
+    "reasonDetails": "Contains misleading claims in section 2.",
+    "status": "open",
+    "createdAt": "2026-12-15T05:20:00.000Z"
+  }
+}
+```
+
+#### 4.2 List Reported Content Queue
+- **Endpoint:** `GET /api/v1/app-content-admin/reports`
+- **Query Params:** `?status=open&contentType=ALL&search=&page=1&limit=20`
+  - Allowed `status`: `open | under_review | resolved_hidden | resolved_kept | dismissed | all`
+- **Auth:** `Authorization: Bearer <jwt>` *(Roles: `application_content_admin`, `admin`)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Content reports retrieved successfully.",
+  "data": {
+    "items": [
+      {
+        "id": "report-uuid",
+        "contentType": "IMAGE",
+        "contentId": "content-uuid",
+        "contentTitle": "Public Event Poster",
+        "contentStatus": "published",
+        "contentIsPublic": true,
+        "reporter": {
+          "id": "user-uuid",
+          "fullName": "Kiran Kumar",
+          "email": "kiran@example.com"
+        },
+        "reasonCategory": "inappropriate",
+        "reasonDetails": "Contains misleading claims in section 2.",
+        "status": "open",
+        "reviewedBy": null,
+        "resolutionNote": null,
+        "resolvedAt": null,
+        "createdAt": "2026-12-15T05:20:00.000Z",
+        "updatedAt": "2026-12-15T05:20:00.000Z"
+      }
+    ],
+    "meta": {
+      "currentPage": 1,
+      "totalPages": 1,
+      "totalItems": 1,
+      "limit": 20,
+      "hasNextPage": false,
+      "hasPrevPage": false
+    }
+  }
+}
+```
+
+#### 4.3 Resolve Content Report *(Optional Atomic Unpublish)*
+- **Endpoint:** `PATCH /api/v1/app-content-admin/reports/:reportId/resolve`
+- **Auth:** `Authorization: Bearer <jwt>` *(Roles: `application_content_admin`, `admin`)*
+- **Payload:**
+```json
+{
+  "action": "hide_unpublish",
+  "resolutionNote": "Unpublished from public screens due to guideline violation."
+}
+```
+*(Allowed `action`: `"hide_unpublish" | "keep" | "dismiss" | "under_review"`)*
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Content report updated successfully.",
+  "data": {
+    "id": "report-uuid",
+    "contentType": "IMAGE",
+    "contentId": "content-uuid",
+    "status": "resolved_hidden",
+    "resolutionNote": "Unpublished from public screens due to guideline violation.",
+    "resolvedAt": "2026-12-15T05:25:00.000Z",
+    "updatedAt": "2026-12-15T05:25:00.000Z"
+  }
+}
+```
+
+---
+
+### 5. Public Screen Layout Management — MS-F014
+
+#### 5.1 Get Draft & Published Layout State *(Admin)*
+- **Endpoint:** `GET /api/v1/app-content-admin/layouts/:screenKey`
+- **Path `:screenKey`:** `welcome | home | discovery`
+- **Auth:** `Authorization: Bearer <jwt>` *(Roles: `application_content_admin`, `admin`)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Public screen layout retrieved successfully.",
+  "data": {
+    "screenKey": "home",
+    "draft": {
+      "id": "draft-layout-uuid",
+      "screenKey": "home",
+      "status": "draft",
+      "version": 1,
+      "title": "Home Screen Layout",
+      "tagline": "Stay tuned for inspiring stories and community updates",
+      "noticeText": null,
+      "featuredContentType": "VIDEO",
+      "featuredContentId": "video-uuid",
+      "featuredContent": { "...": "full content item" },
+      "sections": [
+        {
+          "id": "sec-uuid",
+          "layoutId": "draft-layout-uuid",
+          "sectionKey": "home_curated_showcase",
+          "title": "Editor Picks",
+          "subtitle": "Approved Videos, Articles & Images",
+          "sectionType": "curated_list",
+          "contentTypeFilter": "ALL",
+          "displayOrder": 0,
+          "maxItems": 10,
+          "isVisible": true,
+          "layoutVariant": "carousel",
+          "items": [
+            {
+              "id": "item-row-uuid",
+              "contentType": "VIDEO",
+              "contentId": "video-uuid",
+              "displayOrder": 0,
+              "customTitle": null,
+              "isActive": true,
+              "content": { "...": "hydrated approved item" }
+            }
+          ]
+        }
+      ]
+    },
+    "published": { "...": "currently live published layout state" }
+  }
+}
+```
+
+#### 5.2 Save Layout Draft *(Updates Header, Order, Sections & Approved Items)*
+- **Endpoint:** `PUT /api/v1/app-content-admin/layouts/:screenKey/draft`
+- **Auth:** `Authorization: Bearer <jwt>` *(Roles: `application_content_admin`, `admin`)*
+- **Payload:**
+```json
+{
+  "title": "Home Screen Layout",
+  "tagline": "Curated community videos, articles & highlights",
+  "noticeText": "Weekend live Q&A starts Saturday at 6 PM.",
+  "featuredContentType": "VIDEO",
+  "featuredContentId": "approved-video-uuid",
+  "note": "Reordered articles above gallery",
+  "sections": [
+    {
+      "sectionKey": "curated_showcase",
+      "title": "Editor Picks",
+      "subtitle": "Videos, articles, and posters",
+      "sectionType": "curated_list",
+      "contentTypeFilter": "ALL",
+      "displayOrder": 0,
+      "maxItems": 10,
+      "isVisible": true,
+      "layoutVariant": "carousel",
+      "items": [
+        { "contentType": "VIDEO", "contentId": "approved-video-uuid", "displayOrder": 0 },
+        { "contentType": "TEXT", "contentId": "approved-text-uuid", "displayOrder": 1 },
+        { "contentType": "IMAGE", "contentId": "approved-image-uuid", "displayOrder": 2 }
+      ]
+    }
+  ]
+}
+```
+*(Returns `422` if any attached item or `featuredContentId` is not `isPublic = true` and `approved`/`published`.)*
+- **Response (`200 OK`):** Same `{ screenKey, draft, published }` shape as `5.1`.
+
+*(Granular section endpoints are also available: `POST /layouts/:screenKey/sections`, `PATCH /layouts/:screenKey/sections/:sectionId`, `DELETE /layouts/:screenKey/sections/:sectionId`, and `PUT /layouts/:screenKey/sections/reorder` with `{ "orderedSectionIds": ["sec-1", "sec-2"] }`.)*
+
+#### 5.3 Publish Draft Layout Live
+- **Endpoint:** `POST /api/v1/app-content-admin/layouts/:screenKey/publish`
+- **Auth:** `Authorization: Bearer <jwt>` *(Roles: `application_content_admin`, `admin`)*
+- **Payload:**
+```json
+{
+  "note": "Publish holiday highlights layout"
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Public screen layout published live.",
+  "data": {
+    "screenKey": "home",
+    "draft": { "...": "version: 2" },
+    "published": { "...": "version: 2, live for guests & mobile" }
+  }
+}
+```
+
+#### 5.4 Public Screen Layout History
+- **Endpoint:** `GET /api/v1/app-content-admin/layouts/:screenKey/history` *(or `/api/v1/app-content-admin/layouts/history`)*
+- **Query Params:** `?page=1&limit=20`
+- **Auth:** `Authorization: Bearer <jwt>` *(Roles: `application_content_admin`, `admin`)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Public screen layout history retrieved successfully.",
+  "data": {
+    "items": [
+      {
+        "id": "lh-uuid",
+        "layoutId": "pub-layout-uuid",
+        "screenKey": "home",
+        "action": "publish",
+        "actor": { "id": "user-uuid", "fullName": "Arul Moderator" },
+        "actorRole": "application_content_admin",
+        "note": "Publish holiday highlights layout",
+        "createdAt": "2026-12-15T05:30:00.000Z"
+      }
+    ],
+    "meta": { "currentPage": 1, "totalPages": 1, "totalItems": 1, "limit": 20 }
+  }
+}
+```
+
+#### 5.5 Fetch Live Published Public Screen Layout *(Mobile App & Guest Consumption)*
+- **Endpoint:** `GET /api/v1/public/layouts/:screenKey` (`welcome | home | discovery`)
+- **Auth:** Public *(No token required — safe for guests)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Public screen layout retrieved successfully.",
+  "data": {
+    "id": "pub-layout-uuid",
+    "screenKey": "home",
+    "status": "published",
+    "version": 2,
+    "title": "Home Screen Layout",
+    "tagline": "Curated community videos, articles & highlights",
+    "noticeText": "Weekend live Q&A starts Saturday at 6 PM.",
+    "featuredContent": { "...": "approved public VIDEO | TEXT | IMAGE item or null" },
+    "sections": [
+      {
+        "id": "pub-sec-uuid",
+        "sectionKey": "curated_showcase",
+        "title": "Editor Picks",
+        "subtitle": "Videos, articles, and posters",
+        "sectionType": "curated_list",
+        "contentTypeFilter": "ALL",
+        "displayOrder": 0,
+        "maxItems": 10,
+        "isVisible": true,
+        "layoutVariant": "carousel",
+        "resolvedItems": [
+          {
+            "id": "approved-video-uuid",
+            "contentType": "VIDEO",
+            "title": "Community Orientation",
+            "isPublic": true,
+            "status": "published"
+          }
+        ],
+        "resolvedCategories": []
+      }
+    ]
+  }
+}
+```
+
+---
+
+### 6. Reused Existing Content Review Endpoints *(Now Allowed for `application_content_admin` on Platform/Public Scope)*
+
+- `GET /api/v1/admin/videos`, `GET /api/v1/admin/videos/:id`, `POST /api/v1/admin/videos/:id/preview-token`, `GET /api/v1/admin/videos/:id/preview`, `PATCH /api/v1/admin/videos/:id/review`
+- `GET /api/v1/admin/pdfs`, `GET /api/v1/admin/pdfs/:id`, `PATCH /api/v1/admin/pdfs/:id/review`
+- `GET /api/v1/admin/content-pages`, `GET /api/v1/admin/content-pages/:id`, `PATCH /api/v1/admin/content-pages/:id/review`
+- `GET /api/v1/admin/contents`, `GET /api/v1/admin/contents/:id`, `PATCH /api/v1/admin/contents/:id/review`
+- `GET /api/v1/admin/categories`, `GET /api/v1/admin/welcome-config`, `PUT /api/v1/admin/welcome-config`
 
 
-email
-company_name
-Groomer_Name
-Groomer_Email
-Username
-Store_Name
-Groomer_Login_URL
-Groomer_Setup_URL
-Contact_Number
-Support_URL
-Current_Year
 
 
 
-2. Appointment Reschedule Notification
+### 1. List Comments on a Group Post
+- **Endpoint:** `GET /api/v1/groups/:id/posts/:postId/comments`
+- **Auth:** `Authorization: Bearer <jwt>` *(Active group member, Group Owner/Admin/Content Admin, or Platform Admin)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Post comments retrieved successfully.",
+  "data": [
+    {
+      "id": "comment-uuid",
+      "postId": "post-uuid",
+      "groupId": "group-uuid",
+      "authorId": "user-uuid",
+      "authorName": "Priya Nair",
+      "authorAvatarUrl": "https://.../uploads/avatars/priya.jpg",
+      "body": "Great update, thank you!",
+      "status": "published",
+      "moderationNote": null,
+      "moderatedBy": null,
+      "moderatedAt": null,
+      "createdAt": "2026-12-15T05:30:00.000Z",
+      "updatedAt": "2026-12-15T05:30:00.000Z"
+    }
+  ]
+}
+```
+*(Moderators with `moderate_comments` see both `published` and `hidden` comments; regular members see `published` only.)*
 
-TEMP-0059
+---
+
+### 2. Create Comment on a Group Post
+- **Endpoint:** `POST /api/v1/groups/:id/posts/:postId/comments`
+- **Auth:** `Authorization: Bearer <jwt>` *(Active group member when `settings.allowMemberComments` is `true`, or Group Owner / Group Admin / Platform Admin)*
+- **Payload:**
+```json
+{
+  "body": "Great update, thank you!"
+}
+```
+*(Validation: `body` must be 1–2000 characters; post must exist with `status = 'published'`.)*
+- **Response (`201 Created`):**
+```json
+{
+  "success": true,
+  "message": "Comment posted successfully.",
+  "data": {
+    "id": "comment-uuid",
+    "postId": "post-uuid",
+    "groupId": "group-uuid",
+    "authorId": "user-uuid",
+    "authorName": "Priya Nair",
+    "authorAvatarUrl": null,
+    "body": "Great update, thank you!",
+    "status": "published",
+    "moderationNote": null,
+    "moderatedBy": null,
+    "moderatedAt": null,
+    "createdAt": "2026-12-15T05:30:00.000Z",
+    "updatedAt": "2026-12-15T05:30:00.000Z"
+  }
+}
+```
+- **Error Responses:**
+  - `403` — Comments disabled (`"Comments are currently disabled for this group."`) or not an active group member.
+  - `404` — `"Group post not found or not published."`
+  - `422` — `"Comment must be between 1 and 2000 characters."`
+
+---
+
+### 3. Moderate Comment (`hide` / `restore` / `delete`)
+- **Endpoint:** `PATCH /api/v1/groups/:id/posts/:postId/comments/:commentId/moderate`
+- **Auth:** `Authorization: Bearer <jwt>` *(Author can delete own comment; `hide` / `restore` / moderator `delete` requires `moderate_comments` capability)*
+- **Payload:**
+```json
+{
+  "action": "hide",
+  "note": "Off-topic comment"
+}
+```
+*(Allowed `action`: `"hide" | "restore" | "publish" | "delete"`)*
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Comment moderated successfully.",
+  "data": {
+    "id": "comment-uuid",
+    "postId": "post-uuid",
+    "groupId": "group-uuid",
+    "authorId": "user-uuid",
+    "authorName": "Priya Nair",
+    "authorAvatarUrl": null,
+    "body": "Great update, thank you!",
+    "status": "hidden",
+    "moderationNote": "Off-topic comment",
+    "moderatedBy": "moderator-user-uuid",
+    "moderatedAt": "2026-12-15T05:32:00.000Z",
+    "createdAt": "2026-12-15T05:30:00.000Z",
+    "updatedAt": "2026-12-15T05:32:00.000Z"
+  }
+}
+```
+*(When `action` is `"delete"`, `data` is `null` for moderator delete or `{ "id": "comment-uuid", "status": "deleted" }` for author self-delete.)*
+
+---
+
+### 4. Delete Comment *(Alias Route)*
+- **Endpoint:** `DELETE /api/v1/groups/:id/posts/:postId/comments/:commentId`
+- **Auth:** `Authorization: Bearer <jwt>` *(Comment author or moderator with `moderate_comments`)*
+- **Payload:** Optional `{ "action": "delete" }`
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Comment moderated successfully.",
+  "data": {
+    "id": "comment-uuid",
+    "status": "deleted"
+  }
+}
+```
+
+---
+
+### 5. List Comments for Moderation Queue *(Group Content Admin / Owner)*
+- **Endpoint:** `GET /api/v1/groups/:id/comments/moderation`
+- **Query Params:** `?status=all&search=&page=1&limit=20` *(Allowed `status`: `all | published | hidden`)*
+- **Auth:** `Authorization: Bearer <jwt>` *(Requires `moderate_comments` capability)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Group comments for moderation retrieved successfully.",
+  "data": {
+    "items": [
+      {
+        "id": "comment-uuid",
+        "postId": "post-uuid",
+        "groupId": "group-uuid",
+        "authorId": "user-uuid",
+        "authorName": "Priya Nair",
+        "authorAvatarUrl": null,
+        "body": "Great update, thank you!",
+        "status": "hidden",
+        "moderationNote": "Off-topic comment",
+        "moderatedBy": "moderator-user-uuid",
+        "moderatedAt": "2026-12-15T05:32:00.000Z",
+        "postTitle": "Weekly Announcements",
+        "createdAt": "2026-12-15T05:30:00.000Z",
+        "updatedAt": "2026-12-15T05:32:00.000Z"
+      }
+    ],
+    "meta": {
+      "currentPage": 1,
+      "limit": 20,
+      "totalItems": 1,
+      "totalPages": 1,
+      "hasNextPage": false,
+      "hasPrevPage": false
+    }
+  }
+}
+```
 
 
-email
-company_name
-Groomer_Name
-Customer_Name
-Pet_Name
-Appointment_ID
-Old_Date
-Old_Time
-Requested_Date
-Requested_Time
-Request_Status
-Contact_Number
-Support_URL
-Current_Year
 
 
 
-3.Week-off request update
-
-TEMP-0060
-
-
-email
-company_name
-Approval_Status
-Groomer_Name
-Week_Off_Date
-Reason
-Admin_Comments
-Contact_Number
-Support_URL
-Current_Year
-
-
-
-4. Groomer-leave-decision
-
-TEMP-0061
-
-
-email
-company_name
-Approval_Status
-Groomer_Name
-Leave_Type
-Start_Date
-End_Date
-Total_Days
-Reason
-Admin_Comments
-Contact_Number
-Support_URL
-Current_Year
-
-
-
-5. Groomer-tip-received
-
-TEMP-0062
-
-
-email
-company_name
-Groomer_Name
-Customer_Name
-Appointment_ID
-Service_Name
-Tip_Amount
-Tip_Date
-Payment_Status
-Contact_Number
-Support_URL
-Current_Year
-
-
-6. a.  Customer-groomer-created-booking 
-
-TEMP-0063
-
-
-email
-company_name
-Customer_Name
-Groomer_Name
-Appointment_ID
-Pet_Name
-Service_Name
-Store_Name
-Appointment_Date
-Appointment_Time
-Appointment_Status
-Contact_Number
-Support_URL
-Current_Year
-
-
-
-6. b. Groomer-appointment-created
-
-TEMP-0064
-
-
-email
-company_name
-Groomer_Name
-Appointment_ID
-Customer_Name
-Customer_Email
-Pet_Name
-Service_Name
-Appointment_Date
-Appointment_Time
-Appointment_Status
-Contact_Number
-Support_URL
-Current_Year
-
-
-
-7. Client-admin-account-created
-
-TEMP-0065
-
-
-email
-company_name
-Client_Name
-Username
-Client_Email
-Client_Admin_Login_URL
-Client_Admin_Setup_URL
-Contact_Number
-Support_URL
-Current_Year
 
 
