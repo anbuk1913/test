@@ -1,211 +1,106 @@
-### 1. List Group Events
-- **Endpoint:** `GET /api/v1/groups/:id/events` *(Platform Admin alias: `GET /api/v1/admin/groups/:id/events`)*
-- **Query Params (optional):** `?page=1&limit=20&includeCancelled=false&from=2026-12-01T00:00:00Z&to=2026-12-31T23:59:59Z`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Group events retrieved successfully.",
-  "data": {
-    "items": [
-      {
-        "id": "evt-uuid",
-        "groupId": "group-uuid",
-        "createdBy": "user-uuid",
-        "creatorName": "Arul M",
-        "title": "Monthly Community Meetup",
-        "description": "Agenda & Q&A session",
-        "eventMode": "hybrid",
-        "locationText": "Parish Hall, Chennai",
-        "startsAt": "2026-12-20T18:00:00.000Z",
-        "endsAt": null,
-        "timezone": "UTC",
-        "maxAttendees": null,
-        "meetingProvider": "zoom",
-        "meetingExternalId": null,
-        "meetingJoinUrl": "https://zoom.us/j/123456789",
-        "meetingPasscodeHint": null,
-        "meetingHostUserId": "user-uuid",
-        "status": "scheduled",
-        "goingCount": 12,
-        "interestedCount": 4,
-        "myRsvpStatus": "going",
-        "createdAt": "2026-12-15T04:00:00.000Z",
-        "updatedAt": "2026-12-15T04:00:00.000Z"
-      }
-    ],
-    "meta": {
-      "currentPage": 1,
-      "limit": 20,
-      "totalItems": 1,
-      "totalPages": 1
-    }
-  }
-}
-```
+1.BOOKING RECEIVED · PENDING (to customer)
 
----
+TEMP-0053
 
-### 2. Create / Schedule Group Event
-- **Endpoint:** `POST /api/v1/groups/:id/events` *(Platform Admin alias: `POST /api/v1/admin/groups/:id/events`)*
-- **Access:** Group Owner, authorized Group Admin (`manage_events` / `edit_group_info`), or global `group_admin` *(returns `403` for `content_admin` / regular members)*
-- **Payload:**
-```json
-{
-  "title": "Monthly Community Meetup",
-  "description": "Agenda & Q&A session",
-  "eventMode": "hybrid",
-  "locationText": "Parish Hall, Chennai",
-  "startsAt": "2026-12-20T18:00:00.000Z",
-  "endsAt": "2026-12-20T19:30:00.000Z",
-  "timezone": "Asia/Kolkata",
-  "maxAttendees": 100,
-  "meetingProvider": "zoom",
-  "meetingExternalId": "123456789",
-  "meetingJoinUrl": "https://zoom.us/j/123456789",
-  "meetingPasscodeHint": "Ask group admin"
-}
-```
-*(Required fields: `title` (3-200 chars) and `startsAt` (valid ISO date/time). Allowed `eventMode`: `"in_person" | "online" | "hybrid"`; allowed `meetingProvider`: `"none" | "zoom" | "custom"`.)*
-- **Response (`201 Created`):**
-```json
-{
-  "success": true,
-  "message": "Group event created successfully.",
-  "data": {
-    "id": "evt-uuid",
-    "groupId": "group-uuid",
-    "createdBy": "user-uuid",
-    "creatorName": "Arul M",
-    "title": "Monthly Community Meetup",
-    "description": "Agenda & Q&A session",
-    "eventMode": "hybrid",
-    "locationText": "Parish Hall, Chennai",
-    "startsAt": "2026-12-20T18:00:00.000Z",
-    "endsAt": "2026-12-20T19:30:00.000Z",
-    "timezone": "Asia/Kolkata",
-    "maxAttendees": 100,
-    "meetingProvider": "zoom",
-    "meetingExternalId": "123456789",
-    "meetingJoinUrl": "https://zoom.us/j/123456789",
-    "meetingPasscodeHint": "Ask group admin",
-    "meetingHostUserId": "user-uuid",
-    "status": "scheduled",
-    "goingCount": 0,
-    "interestedCount": 0,
-    "myRsvpStatus": null,
-    "createdAt": "2026-12-15T04:00:00.000Z",
-    "updatedAt": "2026-12-15T04:00:00.000Z"
-  }
-}
-```
+email
+Customer_Name
+Appointment_ID
+Pet_Name
+Service_Name
+Groomer_Name
+Store_Name
+Appointment_Date
+Appointment_Time
+Business_Name
+contactNumber
+Support_URL
+Current_Year 
 
----
 
-### 3. Update Group Event
-- **Endpoint:** `PATCH /api/v1/groups/:id/events/:eventId` *(Platform Admin alias: `PATCH /api/v1/admin/groups/:id/events/:eventId`)*
-- **Payload (any fields to update):**
-```json
-{
-  "title": "Updated Meetup Time",
-  "description": "Updated agenda",
-  "eventMode": "online",
-  "locationText": null,
-  "startsAt": "2026-12-21T18:00:00.000Z",
-  "endsAt": "2026-12-21T19:00:00.000Z",
-  "timezone": "UTC",
-  "maxAttendees": 50,
-  "meetingProvider": "zoom",
-  "meetingJoinUrl": "https://zoom.us/j/987654321",
-  "status": "scheduled"
-}
-```
-*(Allowed `status`: `"scheduled" | "cancelled" | "completed"`)*
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Group event updated successfully.",
-  "data": {
-    "id": "evt-uuid",
-    "groupId": "group-uuid",
-    "title": "Updated Meetup Time",
-    "eventMode": "online",
-    "startsAt": "2026-12-21T18:00:00.000Z",
-    "status": "scheduled",
-    "goingCount": 12,
-    "interestedCount": 4,
-    "myRsvpStatus": "going",
-    "updatedAt": "2026-12-15T04:10:00.000Z"
-  }
-}
-```
 
----
+2. Appointment Reschedule Request (to customer)
 
-### 4. Delete Group Event
-- **Endpoint:** `DELETE /api/v1/groups/:id/events/:eventId` *(Platform Admin alias: `DELETE /api/v1/admin/groups/:id/events/:eventId`)*
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Group event deleted successfully."
-}
-```
+TEMP-0054
 
----
 
-### 5. RSVP to a Group Event
-- **Endpoint:** `POST /api/v1/groups/:id/events/:eventId/rsvp`
-- **Payload:**
-```json
-{
-  "rsvpStatus": "going",
-  "note": "Joining with family"
-}
-```
-*(Allowed `rsvpStatus`: `"going" | "interested" | "not_going"`)*
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Event RSVP updated successfully.",
-  "data": {
-    "id": "evt-uuid",
-    "groupId": "group-uuid",
-    "title": "Monthly Community Meetup",
-    "goingCount": 13,
-    "interestedCount": 4,
-    "myRsvpStatus": "going",
-    "updatedAt": "2026-12-15T04:15:00.000Z"
-  }
-}
-```
+email
+Customer_Name
+Appointment_ID
+Pet_Name
+Service_Name
+Current_Date
+Current_Time
+Requested_Date
+Requested_Time
+contactNumber
+Support_URL
+Current_Year
 
----
 
-### 6. List Event RSVPs
-- **Endpoint:** `GET /api/v1/groups/:id/events/:eventId/rsvps`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "message": "Event RSVPs retrieved successfully.",
-  "data": [
-    {
-      "id": "rsvp-uuid",
-      "eventId": "evt-uuid",
-      "groupId": "group-uuid",
-      "userId": "user-uuid",
-      "fullName": "Arul M",
-      "avatarUrl": "https://.../avatar.jpg",
-      "rsvpStatus": "going",
-      "note": "Joining with family",
-      "updatedAt": "2026-12-15T04:15:00.000Z"
-    }
-  ]
-}
-```
+3. Appointment Confirmed  (to customer)
+
+TEMP-0055
+
+
+email
+Customer_Name
+Appointment_ID
+Pet_Name
+Service_Name
+Groomer_Name
+Store_Name
+Appointment_Date
+Appointment_Time
+Business_Name
+contactNumber
+Support_URL
+Current_Year
+
+
+
+4. Appointment-cancelled  (to customer)
+
+TEMP-0056
+
+
+email
+Customer_Name
+Appointment_ID
+Pet_Name
+Service_Name
+Groomer_Name
+Appointment_Date
+Appointment_Time
+Cancellation_Reason
+Booking_URL
+contactNumber
+Support_URL
+Current_Year
+
+
+
+5. Appointment Completed (to customer)
+
+TEMP-0057
+
+
+email
+Customer_Name
+Appointment_ID
+Pet_Name
+Service_Name
+Groomer_Name
+Store_Name
+Appointment_Date
+Invoice_Number
+Service_Amount
+Addon_Charges
+Discount
+Tax
+Total_Amount
+Payment_Status
+Invoice_Download_URL
+Business_Name
+contactNumber
+Support_URL
+Current_Year
