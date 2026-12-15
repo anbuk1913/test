@@ -1,106 +1,160 @@
-1.BOOKING RECEIVED · PENDING (to customer)
+1.Groomer-account-created 
 
-TEMP-0053
+TEMP-0058
+
 
 email
-Customer_Name
-Appointment_ID
-Pet_Name
-Service_Name
+company_name
 Groomer_Name
+Groomer_Email
+Username
 Store_Name
-Appointment_Date
-Appointment_Time
-Business_Name
-contactNumber
+Groomer_Login_URL
+Groomer_Setup_URL
+Contact_Number
 Support_URL
-Current_Year 
+Current_Year
 
 
 
-2. Appointment Reschedule Request (to customer)
+2. Appointment Reschedule Notification
 
-TEMP-0054
+TEMP-0059
 
 
 email
+company_name
+Groomer_Name
 Customer_Name
-Appointment_ID
 Pet_Name
-Service_Name
-Current_Date
-Current_Time
+Appointment_ID
+Old_Date
+Old_Time
 Requested_Date
 Requested_Time
-contactNumber
-Support_URL
-Current_Year
-
-
-3. Appointment Confirmed  (to customer)
-
-TEMP-0055
-
-
-email
-Customer_Name
-Appointment_ID
-Pet_Name
-Service_Name
-Groomer_Name
-Store_Name
-Appointment_Date
-Appointment_Time
-Business_Name
-contactNumber
+Request_Status
+Contact_Number
 Support_URL
 Current_Year
 
 
 
-4. Appointment-cancelled  (to customer)
+3.Week-off request update
 
-TEMP-0056
+TEMP-0060
 
 
 email
-Customer_Name
-Appointment_ID
-Pet_Name
-Service_Name
+company_name
+Approval_Status
 Groomer_Name
-Appointment_Date
-Appointment_Time
-Cancellation_Reason
-Booking_URL
-contactNumber
+Week_Off_Date
+Reason
+Admin_Comments
+Contact_Number
 Support_URL
 Current_Year
 
 
 
-5. Appointment Completed (to customer)
+4. Groomer-leave-decision
 
-TEMP-0057
+TEMP-0061
 
 
 email
+company_name
+Approval_Status
+Groomer_Name
+Leave_Type
+Start_Date
+End_Date
+Total_Days
+Reason
+Admin_Comments
+Contact_Number
+Support_URL
+Current_Year
+
+
+
+5. Groomer-tip-received
+
+TEMP-0062
+
+
+email
+company_name
+Groomer_Name
 Customer_Name
 Appointment_ID
-Pet_Name
 Service_Name
-Groomer_Name
-Store_Name
-Appointment_Date
-Invoice_Number
-Service_Amount
-Addon_Charges
-Discount
-Tax
-Total_Amount
+Tip_Amount
+Tip_Date
 Payment_Status
-Invoice_Download_URL
-Business_Name
-contactNumber
+Contact_Number
 Support_URL
 Current_Year
+
+
+6. a.  Customer-groomer-created-booking 
+
+TEMP-0063
+
+
+email
+company_name
+Customer_Name
+Groomer_Name
+Appointment_ID
+Pet_Name
+Service_Name
+Store_Name
+Appointment_Date
+Appointment_Time
+Appointment_Status
+Contact_Number
+Support_URL
+Current_Year
+
+
+
+6. b. Groomer-appointment-created
+
+TEMP-0064
+
+
+email
+company_name
+Groomer_Name
+Appointment_ID
+Customer_Name
+Customer_Email
+Pet_Name
+Service_Name
+Appointment_Date
+Appointment_Time
+Appointment_Status
+Contact_Number
+Support_URL
+Current_Year
+
+
+
+7. Client-admin-account-created
+
+TEMP-0065
+
+
+email
+company_name
+Client_Name
+Username
+Client_Email
+Client_Admin_Login_URL
+Client_Admin_Setup_URL
+Contact_Number
+Support_URL
+Current_Year
+
+
