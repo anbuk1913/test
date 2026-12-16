@@ -1,119 +1,448 @@
-1. Save YouTube Search History
-Method & Path: POST /api/v1/youtube/search-history
-Request Payload:
-json
+## 1. Connect Live – Group Live Streaming (`LiveKit SFU`)
+
+### 1.1 Create & Start Live Stream
+- **Endpoint:** `POST /api/v1/groups/:groupId/live-sessions`
+- **Auth / Permission:** Approved member of `:groupId` (`owner`, `admin`, or `manage_events` capability)
+- **Payload:**
+```json
 {
-  "searchQuery": "Christian worship songs",
-  "idempotencyKey": "yt-req-6f2a9c40-9b1c-4c3e",
-  "results": [
-    {
-      "youtubeVideoId": "dQw4w9WgXcQ",
-      "title": "Example Worship Song",
-      "description": "Example video description",
-      "videoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-      "thumbnailUrl": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
-      "channelId": "UC1234567890",
-      "channelName": "Example Channel",
-      "duration": "4:32",
-      "publishedAt": "2026-12-10T10:00:00.000Z"
-    }
-  ]
+  "title": "Sunday Service Live",
+  "description": "Weekly live choir & community prayer",
+  "allowMemberAudioRequests": false
 }
-
-(Validation: searchQuery 1–200 chars required; results 0–50 items, each with valid 11-char youtubeVideoId and title; canonical https://www.youtube.com/watch?v=VIDEO_ID is enforced server-side. Duplicate network retries with the same idempotencyKey or rapid identical payload within 5s return 200 OK without creating a duplicate row; separate searches of the same keyword later create a new entry with a new searchedAt.)
-
-Success Response (201 Created / 200 OK on idempotent retry):
-json
+```
+- **Response (`201 Created`):**
+```json
 {
   "success": true,
-  "message": "YouTube search history saved successfully",
+  "message": "Live stream started successfully.",
   "data": {
-    "searchHistoryId": "history123",
-    "searchQuery": "Christian worship songs",
-    "resultsCount": 1,
-    "searchedAt": "2026-12-15T12:00:00.000Z"
+    "session": {
+      "id": "live_01JXYZ",
+      "groupId": "grp_123",
+      "groupName": "St. Marys Parish",
+      "hostUserId": "usr_owner1",
+      "hostName": "Arul M",
+      "hostAvatarUrl": "https://.../avatar.jpg",
+      "title": "Sunday Service Live",
+      "description": "Weekly live choir & community prayer",
+      "status": "live",
+      "participantCount": 1,
+      "allowMemberAudioRequests": false,
+      "startedAt": "2026-12-15T14:00:00.000Z",
+      "endedAt": null
+    },
+    "rtc": {
+      "provider": "livekit",
+      "serverUrl": "wss://livekit.example.com",
+      "roomName": "grp_grp_123_live_live_01JXYZ",
+      "token": "<livekit-host-jwt>",
+      "expiresAt": "2026-12-15T15:00:00.000Z"
+    }
   }
 }
-Error Responses: 401 Unauthorized, 422 Validation failed (errors map for empty searchQuery or invalid video fields).
-2. Get User YouTube Search History (Paginated)
-Method & Path: GET /api/v1/youtube/search-history?page=1&limit=20
-Query Params: page (default 1, min 1), limit (default 20, range 1–50)
-Payload: None
-Success Response (200 OK, sorted searched_at DESC):
-json
+```
+
+### 1.2 List Ongoing Live Streams & Active Group Calls
+- **Endpoint:** `GET /api/v1/groups/:groupId/live-sessions?status=live&page=1&limit=25`
+- **Auth / Permission:** Active approved member of `:groupId`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
 {
   "success": true,
-  "message": "Search history retrieved successfully",
+  "message": "Group live sessions retrieved successfully.",
   "data": {
     "items": [
       {
-        "searchHistoryId": "history123",
-        "searchQuery": "Christian worship songs",
-        "resultsCount": 1,
-        "searchedAt": "2026-12-15T12:00:00.000Z"
+        "id": "live_01JXYZ",
+        "groupId": "grp_123",
+        "groupName": "St. Marys Parish",
+        "hostUserId": "usr_owner1",
+        "hostName": "Arul M",
+        "hostAvatarUrl": "https://.../avatar.jpg",
+        "title": "Sunday Service Live",
+        "description": "Weekly live choir & community prayer",
+        "status": "live",
+        "participantCount": 18,
+        "allowMemberAudioRequests": false,
+        "startedAt": "2026-12-15T14:00:00.000Z",
+        "endedAt": null
       }
     ],
-    "pagination": {
-      "page": 1,
-      "limit": 20,
-      "total": 1,
-      "totalPages": 1
+    "activeGroupCalls": [
+      {
+        "id": "call_01JABC",
+        "groupId": "grp_123",
+        "title": "Choir Rehearsal Call",
+        "callScope": "group",
+        "mediaType": "video",
+        "initiatorId": "usr_admin2",
+        "initiatorName": "Priya Nair",
+        "status": "active",
+        "participantCount": 4,
+        "startedAt": "2026-12-15T13:50:00.000Z"
+      }
+    ],
+    "pagination": { "page": 1, "limit": 25, "total": 1, "totalPages": 1 }
+  }
+}
+```
+
+### 1.3 Join Live Stream
+- **Endpoint:** `POST /api/v1/groups/:groupId/live-sessions/:sessionId/join`
+- **Auth / Permission:** Active approved member of `:groupId`
+- **Payload:** `{}`
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Joined live stream successfully.",
+  "data": {
+    "session": {
+      "id": "live_01JXYZ",
+      "groupId": "grp_123",
+      "title": "Sunday Service Live",
+      "hostUserId": "usr_owner1",
+      "hostName": "Arul M",
+      "status": "live",
+      "participantCount": 19,
+      "startedAt": "2026-12-15T14:00:00.000Z"
+    },
+    "role": "viewer",
+    "rtc": {
+      "provider": "livekit",
+      "serverUrl": "wss://livekit.example.com",
+      "roomName": "grp_grp_123_live_live_01JXYZ",
+      "token": "<livekit-viewer-jwt>",
+      "expiresAt": "2026-12-15T15:00:00.000Z"
     }
   }
 }
-Error Responses: 401 Unauthorized, 422 Validation failed (invalid page/limit).
-3. Get Search History Details (Stored Videos in Original Order)
-Method & Path: GET /api/v1/youtube/search-history/:historyId
-Payload: None
-Success Response (200 OK):
-json
+```
+
+### 1.4 Leave Live Stream
+- **Endpoint:** `POST /api/v1/groups/:groupId/live-sessions/:sessionId/leave`
+- **Payload:** `{}`
+- **Response (`200 OK`):**
+```json
 {
   "success": true,
-  "message": "Search history details retrieved successfully",
+  "message": "Left live stream cleanly.",
+  "data": { "sessionId": "live_01JXYZ", "participantCount": 18 }
+}
+```
+
+### 1.5 End Live Stream
+- **Endpoint:** `POST /api/v1/groups/:groupId/live-sessions/:sessionId/end`
+- **Auth / Permission:** Session Host OR Group `owner` / `admin`
+- **Payload:** `{}`
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Live stream ended.",
+  "data": { "sessionId": "live_01JXYZ", "status": "ended", "endedAt": "2026-12-15T14:45:00.000Z" }
+}
+```
+
+---
+
+## 2. Connect Live – 1:1 & Group Audio/Video Calls
+
+### 2.1 Initiate 1:1 or Group Call
+- **Endpoint:** `POST /api/v1/groups/:groupId/calls`
+- **Auth / Permission:** Active approved member of `:groupId` (caller & all `targetUserIds` must belong to `:groupId`)
+- **Payload:**
+```json
+{
+  "callScope": "direct",
+  "mediaType": "video",
+  "targetUserIds": ["usr_member_2"],
+  "title": "Optional Group Call Title"
+}
+```
+*(For group calls set `"callScope": "group"` and 1+ user IDs in `targetUserIds`; `"mediaType"` is `"audio" | "video"`.)*
+- **Response (`201 Created`):**
+```json
+{
+  "success": true,
+  "message": "Call initiated.",
   "data": {
-    "searchHistoryId": "history123",
-    "searchQuery": "Christian worship songs",
-    "resultsCount": 1,
-    "searchedAt": "2026-12-15T12:00:00.000Z",
-    "videos": [
+    "call": {
+      "id": "call_01JABC",
+      "groupId": "grp_123",
+      "groupName": "St. Marys Parish",
+      "callScope": "direct",
+      "mediaType": "video",
+      "title": null,
+      "initiatorId": "usr_owner1",
+      "initiatorName": "Arul M",
+      "initiatorAvatarUrl": "https://.../avatar.jpg",
+      "status": "ringing",
+      "participantCount": 1,
+      "startedAt": "2026-12-15T14:10:00.000Z",
+      "endedAt": null
+    },
+    "rtc": {
+      "provider": "livekit",
+      "serverUrl": "wss://livekit.example.com",
+      "roomName": "grp_grp_123_call_call_01JABC",
+      "token": "<livekit-caller-jwt>",
+      "expiresAt": "2026-12-15T15:10:00.000Z"
+    }
+  }
+}
+```
+
+### 2.2 Get Call Status & Details
+- **Endpoint:** `GET /api/v1/groups/:groupId/calls/:callId`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Call retrieved successfully.",
+  "data": {
+    "id": "call_01JABC",
+    "groupId": "grp_123",
+    "groupName": "St. Marys Parish",
+    "callScope": "direct",
+    "mediaType": "video",
+    "status": "active",
+    "initiatorId": "usr_owner1",
+    "initiatorName": "Arul M",
+    "participantCount": 2,
+    "startedAt": "2026-12-15T14:10:00.000Z",
+    "endedAt": null
+  }
+}
+```
+
+### 2.3 Accept or Reject Incoming Call
+- **Endpoint:** `POST /api/v1/groups/:groupId/calls/:callId/respond`
+- **Payload:**
+```json
+{ "action": "accept" }
+```
+*(Allowed: `"accept" | "reject"`)*
+- **Response (`200 OK` on `"accept"`):**
+```json
+{
+  "success": true,
+  "message": "Call accepted.",
+  "data": {
+    "callStatus": "active",
+    "rtc": {
+      "provider": "livekit",
+      "serverUrl": "wss://livekit.example.com",
+      "roomName": "grp_grp_123_call_call_01JABC",
+      "token": "<livekit-callee-jwt>",
+      "expiresAt": "2026-12-15T15:10:00.000Z"
+    }
+  }
+}
+```
+- **Response (`200 OK` on `"reject"`):**
+```json
+{ "success": true, "message": "Call declined.", "data": { "callStatus": "rejected" } }
+```
+
+### 2.4 Join Ongoing Group Call
+- **Endpoint:** `POST /api/v1/groups/:groupId/calls/:callId/join`
+- **Payload:** `{}`
+- **Response (`200 OK`):** Returns `{ "call": { ... }, "rtc": { "provider": "livekit", "serverUrl": "...", "roomName": "...", "token": "...", "expiresAt": "..." } }`.
+
+### 2.5 Leave Call (Without Ending for Group)
+- **Endpoint:** `POST /api/v1/groups/:groupId/calls/:callId/leave`
+- **Payload:** `{}`
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Left call cleanly.",
+  "data": { "callId": "call_01JABC", "callStatus": "active", "remainingParticipants": 3 }
+}
+```
+
+### 2.6 End Call (Terminate for All)
+- **Endpoint:** `POST /api/v1/groups/:groupId/calls/:callId/end`
+- **Payload:** `{}`
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Call ended.",
+  "data": { "callId": "call_01JABC", "callStatus": "ended", "endedAt": "2026-12-15T14:25:00.000Z" }
+}
+```
+
+### 2.7 Invite Additional Members to Group Call
+- **Endpoint:** `POST /api/v1/groups/:groupId/calls/:callId/invite`
+- **Payload:**
+```json
+{ "userIds": ["usr_member_4", "usr_member_5"] }
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Invitations sent.",
+  "data": { "invitedUserIds": ["usr_member_4", "usr_member_5"] }
+}
+```
+
+---
+
+## 3. Connect Live – Participants, Moderation, Token Refresh & Socket Events
+
+### 3.1 Get Active Participants
+- **Endpoint:** `GET /api/v1/groups/:groupId/connect-live/sessions/:sessionId/participants?sessionType=live` *(or `call`)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Active participants retrieved.",
+  "data": {
+    "sessionId": "live_01JXYZ",
+    "items": [
       {
-        "youtubeVideoId": "dQw4w9WgXcQ",
-        "title": "Example Worship Song",
-        "description": "Example video description",
-        "videoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-        "thumbnailUrl": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
-        "channelId": "UC1234567890",
-        "channelName": "Example Channel",
-        "duration": "4:32",
-        "publishedAt": "2026-12-10T10:00:00.000Z"
+        "userId": "usr_owner1",
+        "fullName": "Arul M",
+        "avatarUrl": "https://.../avatar.jpg",
+        "groupRole": "owner",
+        "sessionRole": "host",
+        "isMuted": false,
+        "isCameraOn": true,
+        "isSpeaking": true,
+        "joinedAt": "2026-12-15T14:00:00.000Z"
       }
     ]
   }
 }
-Error Responses: 400 Invalid history ID, 401 Unauthorized, 404 Search history record not found (including cross-user attempts).
-4. Delete Individual Search History
-Method & Path: DELETE /api/v1/youtube/search-history/:historyId
-Payload: None
-Success Response (200 OK):
-json
+```
+
+### 3.2 Moderate Participant
+- **Endpoint:** `POST /api/v1/groups/:groupId/connect-live/sessions/:sessionId/participants/:targetUserId/moderate`
+- **Auth / Permission:** Host OR Group `owner` / `admin`
+- **Payload:**
+```json
+{ "sessionType": "call", "action": "mute" }
+```
+*(Allowed `action`: `"mute" | "disable_camera" | "remove"`)*
+- **Response (`200 OK`):**
+```json
 {
   "success": true,
-  "message": "YouTube search history item deleted successfully.",
-  "data": {
-    "deletedId": "history123"
-  }
+  "message": "Participant moderation action applied.",
+  "data": { "targetUserId": "usr_member_2", "action": "mute" }
 }
-Error Responses: 400 Invalid history ID, 401 Unauthorized, 404 Search history record not found.
-5. Clear All YouTube Search History
-Method & Path: DELETE /api/v1/youtube/search-history
-Payload: None
-Success Response (200 OK):
-json
+```
+
+### 3.3 Refresh Real-Time Token
+- **Endpoint:** `POST /api/v1/groups/:groupId/connect-live/sessions/:sessionId/token`
+- **Payload:**
+```json
+{ "sessionType": "live" }
+```
+- **Response (`200 OK`):**
+```json
 {
   "success": true,
-  "message": "All YouTube search history cleared successfully.",
+  "message": "RTC token refreshed.",
   "data": {
-    "clearedCount": 5
+    "provider": "livekit",
+    "serverUrl": "wss://livekit.example.com",
+    "roomName": "grp_grp_123_live_live_01JXYZ",
+    "token": "<refreshed-livekit-jwt>",
+    "expiresAt": "2026-12-15T16:00:00.000Z"
   }
 }
-Error Responses: 401 Unauthorized.
+```
+
+### 3.4 Socket.IO Events & Push Payload
+- **User Room (`user:${userId}`):** `call:incoming`, `call:accepted`, `call:rejected`, `call:missed`, `connect_live:participant:moderated`
+- **Group Room (`group:${groupId}`):** `live:session:started`, `live:session:ended`, `live:participants:updated`, `call:ended`
+- **Incoming Call Push `data` Payload:**
+```json
+{
+  "type": "connect_live_incoming_call",
+  "screen": "IncomingCall",
+  "groupId": "grp_123",
+  "groupName": "St. Marys Parish",
+  "callId": "call_01JABC",
+  "callScope": "direct",
+  "mediaType": "video",
+  "callerId": "usr_owner1",
+  "callerName": "Arul M"
+}
+```
+
+---
+
+## 4. Guest Public Layouts & Group Video Moderation (Verify Deployed on `devapi`)
+
+If any of these are not yet deployed on your `devapi` server, make sure these match:
+
+### 4.1 List All Published Public Layouts (Guest-Accessible)
+- **Endpoint:** `GET /api/v1/public/layouts` *(No auth required; also supports `GET /api/v1/public/layouts/:screenKey`)*
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "layout_1",
+      "screenKey": "home",
+      "screenName": "Home",
+      "status": "published",
+      "version": 2,
+      "title": "Welcome to MeraSaath",
+      "tagline": "Curated community content",
+      "placement": "home",
+      "showInMenu": false,
+      "isActive": true,
+      "isPublished": true,
+      "noticeText": null,
+      "featuredContent": null,
+      "sections": [
+        {
+          "id": "sec_1",
+          "sectionKey": "home_curated_1",
+          "title": "Featured Streams",
+          "sectionType": "curated_list",
+          "contentTypeFilter": "ALL",
+          "displayOrder": 0,
+          "maxItems": 10,
+          "isVisible": true,
+          "layoutVariant": "carousel",
+          "resolvedItems": []
+        }
+      ]
+    }
+  ]
+}
+```
+
+### 4.2 Pending Group Video Preview Session (For Group Content Admin & Group Admin)
+- **Create Preview Session:** `POST /api/v1/videos/:id/preview-token` *(Authorized for Platform/App Admin AND group moderators via `canUserModerateGroupContent` — not restricted to `/admin/videos/...`)*
+  - **Payload:** None
+  - **Response (`200 OK`):**
+    ```json
+    {
+      "success": true,
+      "message": "Video preview session created successfully.",
+      "data": {
+        "videoId": "vid_123",
+        "previewToken": "<short-lived-signed-preview-jwt>",
+        "previewPath": "/videos/vid_123/preview?previewToken=<short-lived-signed-preview-jwt>",
+        "expiresInSeconds": 900,
+        "expiresAt": "2026-12-15T15:00:00.000Z",
+        "mimeType": "video/mp4",
+        "fileSize": 10485760
+      }
+    }
+    ```
+- **Stream Video Preview (`Range` 206):** `GET /api/v1/videos/:id/preview?previewToken=<short-lived-signed-preview-jwt>` *(supports `Range` header and returns `206 Partial Content` / `200 OK` binary video stream)*.
