@@ -1,637 +1,155 @@
-## 1. Group Chat REST APIs
+### Mobile App & Docs Updates Made
 
-### 1.1 `GET /api/v1/groups/:groupId/chat/messages?before=<cursor>&limit=30`
-- **Payload:** None
-- **Response (`200 OK`):**
+1. **[groupCommunityApi.ts](file:///d:/project1/ContentStream/src/features/groups/api/groupCommunityApi.ts#L296-L315)**
+   - Extracted `normalizeCommentItem` to deduplicate comment mapping (accepting `body` or `content`).
+   - Wrapped `listPostComments`, `listCommentsForModeration`, `createPostComment`, and `moderatePostComment` in `wrapMissingApiError(...)` ([lines 492-586](file:///d:/project1/ContentStream/src/features/groups/api/groupCommunityApi.ts#L492-L586)) so missing backend routes return explicit error messages identifying the missing endpoint rather than raw `Endpoint not found`.
+2. **[GroupContentAdminDashboardScreen.tsx](file:///d:/project1/ContentStream/src/features/groups/screens/GroupContentAdminDashboardScreen.tsx#L841-L868)**
+   - Added `try / catch` with `Alert.alert('Comment Moderation Failed', ...)` around comment Hide/Restore/Delete actions.
+3. **[GROUP_POSTS_EVENTS_PINS_API_REQUIREMENTS.md](file:///d:/project1/ContentStream/docs/GROUP_POSTS_EVENTS_PINS_API_REQUIREMENTS.md#L479-L598)**
+   - Added full Sections **6.3 – 6.6** specifying every Post Comment & Moderation endpoint.
+
+---
+
+### Required Backend Comment APIs (Endpoints, Payloads & Responses)
+
+> **Common Requirements for All Endpoints:**
+> - **Auth Header:** `Authorization: Bearer <jwt_access_token>` (`401 Unauthorized` if missing/invalid).
+> - **Membership:** User must be an active approved member of `:groupId` (`403 Forbidden` otherwise).
+
+---
+
+#### 1. Create Post Comment *(currently failing with 404)*
+- **Method & Endpoint:** `POST /api/v1/groups/:groupId/posts/:postId/comments`
+- **Permissions:** Active group member allowed by `commentPolicy` (`"all_members"` | `"admins_only"` | `"disabled"`), `allowMemberComments`, and per-post `commentsDisabled === false`.
+- **Request Payload:**
+```json
+{
+  "body": "Thanks for sharing this update!"
+}
+```
+- **Success Response (`201 Created`):**
+```json
+{
+  "success": true,
+  "message": "Comment posted successfully.",
+  "data": {
+    "id": "cmt_01J...",
+    "postId": "post_01J...",
+    "groupId": "grp_123",
+    "authorId": "usr_1",
+    "authorName": "Asha Nair",
+    "authorAvatarUrl": "https://.../avatar.jpg",
+    "body": "Thanks for sharing this update!",
+    "status": "published",
+    "moderationNote": null,
+    "createdAt": "2026-12-17T06:15:00.000Z"
+  }
+}
+```
+- **Side Effect & Errors:** Increment post `commentCount`; return `403 Forbidden` (`code: "COMMENTS_DISABLED"`), `404 Post Not Found`, `422 Unprocessable Entity` (empty `body`).
+
+---
+
+#### 2. List Post Comments
+- **Method & Endpoint:** `GET /api/v1/groups/:groupId/posts/:postId/comments`
+- **Permissions:** Active approved member of `:groupId`.
+- **Request Payload:** None (optional `page`, `limit` query params).
+- **Success Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "cmt_01J...",
+      "postId": "post_01J...",
+      "groupId": "grp_123",
+      "authorId": "usr_1",
+      "authorName": "Asha Nair",
+      "authorAvatarUrl": "https://.../avatar.jpg",
+      "body": "Thanks for sharing this update!",
+      "status": "published",
+      "moderationNote": null,
+      "createdAt": "2026-12-17T06:15:00.000Z"
+    }
+  ]
+}
+```
+*(Mobile client also accepts `{ "data": { "items": [...] } }` or `{ "data": { "comments": [...] } }`.)*
+
+---
+
+#### 3. Moderate / Delete Post Comment
+- **Method & Endpoint:** `PATCH /api/v1/groups/:groupId/posts/:postId/comments/:commentId/moderate`
+- **Permissions:**
+  - Comment author: `"delete"` only.
+  - Owner / Admin / Content Admin (`moderate_comments`, `moderate_posts`, or `manage_content`): `"hide" | "restore" | "delete"`.
+- **Request Payload:**
+```json
+{
+  "action": "hide",
+  "note": "Off-topic reply"
+}
+```
+- **Success Response (`200 OK`):**
 ```json
 {
   "success": true,
   "data": {
-    "group": {
-      "id": "grp_123",
-      "name": "Community Group",
-      "imageUrl": "https://.../group.jpg",
-      "memberCount": 42,
-      "myRole": "member"
-    },
-    "settings": {
-      "groupId": "grp_123",
-      "isChatEnabled": true,
-      "messagingMode": "all_members"
-    },
-    "onlineUserIds": ["usr_1", "usr_2"],
-    "onlineCount": 2,
+    "id": "cmt_01J...",
+    "postId": "post_01J...",
+    "groupId": "grp_123",
+    "status": "hidden",
+    "moderationNote": "Off-topic reply"
+  }
+}
+```
+
+---
+
+#### 4. List Group Comments for Moderation
+- **Method & Endpoint:** `GET /api/v1/groups/:groupId/comments/moderation?status=all&search=&page=1&limit=30`
+- **Permissions:** Owner / Admin / Content Admin holding `moderate_comments`, `moderate_posts`, or `manage_content`.
+- **Success Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
     "items": [
       {
-        "id": "msg_101",
+        "id": "cmt_01J...",
+        "postId": "post_01J...",
+        "postTitle": "Weekly Study Notes",
         "groupId": "grp_123",
-        "senderId": "usr_1",
-        "senderName": "Arul M",
-        "senderAvatarUrl": "https://.../avatar.jpg",
-        "clientMessageId": "client_1734412345",
-        "messageType": "text",
-        "content": "Hello everyone",
-        "replyToMessageId": null,
-        "replyTo": null,
-        "isEdited": false,
-        "editedAt": null,
-        "isDeleted": false,
-        "deletedAt": null,
-        "deliveredCount": 12,
-        "readCount": 8,
-        "createdAt": "2026-12-17T07:30:00.000Z",
-        "updatedAt": "2026-12-17T07:30:00.000Z"
+        "authorId": "usr_2",
+        "authorName": "Ravi Kumar",
+        "authorAvatarUrl": null,
+        "body": "Where is the attachment?",
+        "status": "published",
+        "moderationNote": null,
+        "createdAt": "2026-12-17T06:20:00.000Z"
       }
     ],
-    "hasMore": true,
-    "nextCursor": "msg_071"
-  }
-}
-```
-
-### 1.2 `POST /api/v1/groups/:groupId/chat/messages`
-- **Payload:**
-```json
-{
-  "content": "Hello everyone",
-  "replyToMessageId": null,
-  "clientMessageId": "client_1734412345"
-}
-```
-- **Response (`201 Created`):**
-```json
-{
-  "success": true,
-  "data": {
-    "id": "msg_101",
-    "groupId": "grp_123",
-    "senderId": "usr_1",
-    "senderName": "Arul M",
-    "senderAvatarUrl": "https://.../avatar.jpg",
-    "clientMessageId": "client_1734412345",
-    "messageType": "text",
-    "content": "Hello everyone",
-    "replyToMessageId": null,
-    "replyTo": null,
-    "isEdited": false,
-    "editedAt": null,
-    "isDeleted": false,
-    "deletedAt": null,
-    "deliveredCount": 0,
-    "readCount": 0,
-    "createdAt": "2026-12-17T07:30:00.000Z",
-    "updatedAt": "2026-12-17T07:30:00.000Z"
-  }
-}
-```
-
-### 1.3 `PATCH /api/v1/groups/:groupId/chat/messages/:messageId`
-- **Payload:**
-```json
-{
-  "content": "Edited message text"
-}
-```
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "id": "msg_101",
-    "groupId": "grp_123",
-    "senderId": "usr_1",
-    "senderName": "Arul M",
-    "content": "Edited message text",
-    "isEdited": true,
-    "editedAt": "2026-12-17T07:31:00.000Z",
-    "isDeleted": false,
-    "updatedAt": "2026-12-17T07:31:00.000Z"
-  }
-}
-```
-
-### 1.4 `DELETE /api/v1/groups/:groupId/chat/messages/:messageId`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "id": "msg_101",
-    "groupId": "grp_123",
-    "isDeleted": true,
-    "deletedAt": "2026-12-17T07:32:00.000Z",
-    "content": ""
-  }
-}
-```
-
-### 1.5 `POST /api/v1/groups/:groupId/chat/delivered`
-- **Payload:**
-```json
-{
-  "upToMessageId": "msg_101"
-}
-```
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "upToMessageId": "msg_101"
-  }
-}
-```
-
-### 1.6 `POST /api/v1/groups/:groupId/chat/read`
-- **Payload:**
-```json
-{
-  "upToMessageId": "msg_101"
-}
-```
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "unreadCount": 0,
-    "lastReadMessageId": "msg_101"
-  }
-}
-```
-
-### 1.7 `GET /api/v1/groups/:groupId/chat/messages/:messageId/receipts`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "deliveredCount": 12,
-    "readCount": 8,
-    "receipts": [
-      {
-        "userId": "usr_2",
-        "fullName": "Priya Nair",
-        "avatarUrl": "https://.../avatar2.jpg",
-        "deliveredAt": "2026-12-17T07:30:02.000Z",
-        "readAt": "2026-12-17T07:30:10.000Z"
-      }
-    ]
-  }
-}
-```
-
-### 1.8 `GET /api/v1/groups/chat/unread-summary`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "totalUnread": 3,
-    "groups": {
-      "grp_123": {
-        "unreadCount": 3,
-        "lastMessage": {
-          "id": "msg_101",
-          "senderName": "Arul M",
-          "content": "Hello everyone",
-          "createdAt": "2026-12-17T07:30:00.000Z"
-        },
-        "chatSettings": {
-          "groupId": "grp_123",
-          "isChatEnabled": true,
-          "messagingMode": "all_members"
-        }
-      }
-    }
-  }
-}
-```
-
-### 1.9 `GET /api/v1/groups/:groupId/chat/permissions`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "groupId": "grp_123",
-    "isChatEnabled": true,
-    "messagingMode": "all_members"
-  }
-}
-```
-
-### 1.10 `PATCH /api/v1/groups/:groupId/chat/permissions`
-- **Payload:**
-```json
-{
-  "isChatEnabled": true,
-  "messagingMode": "admins_only"
-}
-```
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "groupId": "grp_123",
-    "isChatEnabled": true,
-    "messagingMode": "admins_only"
+    "meta": { "currentPage": 1, "totalPages": 1 }
   }
 }
 ```
 
 ---
 
-## 2. Audio & Video Call REST APIs (WebRTC P2P)
-
-### 2.1 `POST /api/v1/groups/:groupId/calls`
-- **Payload:**
+#### 5. Lock / Unlock Comments on an Individual Post
+- **Method & Endpoint:** `PATCH /api/v1/groups/:groupId/posts/:postId/comments-setting` *(client also falls back to `PATCH /api/v1/groups/:groupId/posts/:postId`)*
+- **Permissions:** Owner / Admin / Content Admin (`moderate_comments`, `moderate_posts`, or `manage_content`).
+- **Request Payload:**
 ```json
 {
-  "callScope": "direct",
-  "mediaType": "video",
-  "targetUserIds": ["usr_2"],
-  "title": "Optional Group Call Title"
+  "commentsDisabled": true,
+  "allowComments": false
 }
 ```
-- **Response (`201 Created`):**
-```json
-{
-  "success": true,
-  "message": "Call initiated.",
-  "data": {
-    "call": {
-      "id": "call_01JABC",
-      "groupId": "grp_123",
-      "groupName": "Community Group",
-      "callScope": "direct",
-      "mediaType": "video",
-      "title": null,
-      "initiatorId": "usr_1",
-      "initiatorName": "Arul M",
-      "initiatorAvatarUrl": "https://.../avatar.jpg",
-      "peerUserId": "usr_2",
-      "peerName": "Priya Nair",
-      "peerAvatarUrl": "https://.../avatar2.jpg",
-      "status": "ringing",
-      "participantCount": 1,
-      "startedAt": "2026-12-17T07:35:00.000Z",
-      "endedAt": null
-    },
-    "rtc": {
-      "provider": "webrtc",
-      "roomName": "grp_grp_123_call_call_01JABC",
-      "peerId": "ms_call_01JABC_usr_1",
-      "iceServers": [
-        { "urls": "stun:stun.l.google.com:19302" },
-        { "urls": "turn:turn.yourdomain.com:3478", "username": "u", "credential": "p" }
-      ]
-    }
-  }
-}
-```
-
-### 2.2 `GET /api/v1/groups/:groupId/calls/:callId`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "id": "call_01JABC",
-    "groupId": "grp_123",
-    "groupName": "Community Group",
-    "callScope": "direct",
-    "mediaType": "video",
-    "status": "active",
-    "initiatorId": "usr_1",
-    "initiatorName": "Arul M",
-    "participantCount": 2,
-    "startedAt": "2026-12-17T07:35:00.000Z",
-    "endedAt": null
-  }
-}
-```
-
-### 2.3 `POST /api/v1/groups/:groupId/calls/:callId/respond`
-- **Payload:**
-```json
-{
-  "action": "accept"
-}
-```
-- **Response (`200 OK` - Accept):**
-```json
-{
-  "success": true,
-  "data": {
-    "callStatus": "active",
-    "rtc": {
-      "provider": "webrtc",
-      "roomName": "grp_grp_123_call_call_01JABC",
-      "peerId": "ms_call_01JABC_usr_2",
-      "iceServers": [
-        { "urls": "stun:stun.l.google.com:19302" }
-      ]
-    }
-  }
-}
-```
-- **Response (`200 OK` - Reject):**
-```json
-{
-  "success": true,
-  "data": {
-    "callStatus": "rejected"
-  }
-}
-```
-
-### 2.4 `POST /api/v1/groups/:groupId/calls/:callId/join`
-- **Payload:** `{}`
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "call": {
-      "id": "call_01JABC",
-      "groupId": "grp_123",
-      "callScope": "group",
-      "mediaType": "video",
-      "title": "Team Sync",
-      "initiatorId": "usr_1",
-      "initiatorName": "Arul M",
-      "status": "active",
-      "participantCount": 3,
-      "startedAt": "2026-12-17T07:35:00.000Z"
-    },
-    "rtc": {
-      "provider": "webrtc",
-      "roomName": "grp_grp_123_call_call_01JABC",
-      "iceServers": [{ "urls": "stun:stun.l.google.com:19302" }]
-    }
-  }
-}
-```
-
-### 2.5 `POST /api/v1/groups/:groupId/calls/:callId/leave`
-- **Payload:** `{}`
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "callId": "call_01JABC",
-    "callStatus": "active",
-    "remainingParticipants": 2
-  }
-}
-```
-
-### 2.6 `POST /api/v1/groups/:groupId/calls/:callId/end`
-- **Payload:** `{}`
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "callId": "call_01JABC",
-    "callStatus": "ended",
-    "endedAt": "2026-12-17T07:45:00.000Z"
-  }
-}
-```
-
-### 2.7 `POST /api/v1/groups/:groupId/calls/:callId/invite`
-- **Payload:**
-```json
-{
-  "userIds": ["usr_3", "usr_4"]
-}
-```
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "invitedUserIds": ["usr_3", "usr_4"]
-  }
-}
-```
+- **Success Response (`200 OK`):** Returns the updated `GroupPostItem` inside `{ "success": true, "data": { ... } }` with `"commentsDisabled": true`.
 
 ---
 
-## 3. Group Live Streams & Participants REST APIs
+### Verification
 
-### 3.1 `GET /api/v1/groups/:groupId/live-sessions?status=live&page=1&limit=25`
-- **Payload:** None
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "items": [
-      {
-        "id": "live_01JXYZ",
-        "groupId": "grp_123",
-        "groupName": "Community Group",
-        "hostUserId": "usr_1",
-        "hostName": "Arul M",
-        "hostAvatarUrl": "https://.../avatar.jpg",
-        "title": "Weekly Community Live",
-        "description": "Q&A session",
-        "status": "live",
-        "participantCount": 5,
-        "allowMemberAudioRequests": false,
-        "startedAt": "2026-12-17T07:30:00.000Z",
-        "endedAt": null
-      }
-    ],
-    "activeGroupCalls": []
-  }
-}
-```
-
-### 3.2 `POST /api/v1/groups/:groupId/live-sessions`
-- **Payload:**
-```json
-{
-  "title": "Weekly Community Live",
-  "description": "Q&A session",
-  "allowMemberAudioRequests": false
-}
-```
-- **Response (`201 Created`):**
-```json
-{
-  "success": true,
-  "data": {
-    "session": {
-      "id": "live_01JXYZ",
-      "groupId": "grp_123",
-      "hostUserId": "usr_1",
-      "hostName": "Arul M",
-      "title": "Weekly Community Live",
-      "description": "Q&A session",
-      "status": "live",
-      "participantCount": 1,
-      "allowMemberAudioRequests": false,
-      "startedAt": "2026-12-17T07:30:00.000Z",
-      "endedAt": null
-    },
-    "rtc": {
-      "provider": "webrtc",
-      "roomName": "grp_grp_123_live_live_01JXYZ",
-      "iceServers": [{ "urls": "stun:stun.l.google.com:19302" }]
-    }
-  }
-}
-```
-
-### 3.3 `POST /api/v1/groups/:groupId/live-sessions/:sessionId/join`
-- **Payload:** `{}`
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "session": {
-      "id": "live_01JXYZ",
-      "groupId": "grp_123",
-      "hostUserId": "usr_1",
-      "hostName": "Arul M",
-      "title": "Weekly Community Live",
-      "status": "live",
-      "participantCount": 6,
-      "allowMemberAudioRequests": false,
-      "startedAt": "2026-12-17T07:30:00.000Z"
-    },
-    "role": "viewer",
-    "rtc": {
-      "provider": "webrtc",
-      "roomName": "grp_grp_123_live_live_01JXYZ",
-      "iceServers": [{ "urls": "stun:stun.l.google.com:19302" }]
-    }
-  }
-}
-```
-
-### 3.4 `POST /api/v1/groups/:groupId/live-sessions/:sessionId/leave`
-- **Payload:** `{}`
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "sessionId": "live_01JXYZ",
-    "participantCount": 5
-  }
-}
-```
-
-### 3.5 `POST /api/v1/groups/:groupId/live-sessions/:sessionId/end`
-- **Payload:** `{}`
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "sessionId": "live_01JXYZ",
-    "status": "ended",
-    "endedAt": "2026-12-17T08:00:00.000Z"
-  }
-}
-```
-
-### 3.6 `GET /api/v1/groups/:groupId/connect-live/sessions/:sessionId/participants?sessionType=call`
-- **Payload:** None (`sessionType`: `"call" | "live"`)
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "items": [
-      {
-        "userId": "usr_1",
-        "fullName": "Arul M",
-        "avatarUrl": "https://.../avatar.jpg",
-        "groupRole": "owner",
-        "sessionRole": "host",
-        "isHost": true,
-        "isMuted": false,
-        "isCameraOn": true,
-        "isSpeaking": false,
-        "joinedAt": "2026-12-17T07:35:00.000Z"
-      }
-    ]
-  }
-}
-```
-
-### 3.7 `POST /api/v1/groups/:groupId/connect-live/sessions/:sessionId/participants/:targetUserId/moderate`
-- **Payload:**
-```json
-{
-  "sessionType": "call",
-  "action": "mute"
-}
-```
-- **Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "targetUserId": "usr_2",
-    "action": "mute"
-  }
-}
-```
-
----
-
-## 4. Socket.IO WebSocket Signaling Payloads & Responses
-
-Connect: `io(origin, { auth: { token } })`
-
-### 4.1 Group Chat Events
-- `chat:join` -> Payload `{ groupId }` -> Ack `{ success: true, data: { onlineUserIds: ["usr_1"], onlineCount: 1 } }`
-- `chat:leave` -> Payload `{ groupId }`
-- `chat:send` -> Payload `{ groupId, content, replyToMessageId?, clientMessageId? }` -> Ack `{ success: true, data: GroupChatMessage }` -> Emit `chat:message:new` (`GroupChatMessage`)
-- `chat:typing` -> Payload `{ groupId, isTyping }` -> Broadcast `{ groupId, userId, fullName, isTyping }`
-- `chat:read` -> Payload `{ groupId, upToMessageId }` -> Broadcast `chat:receipt:updated`: `{ groupId, userId, type: "read", messageIds, lastMessageId }`
-- Server broadcasts:
-  - `chat:message:new` / `chat:message:updated` / `chat:message:deleted` -> `GroupChatMessage`
-  - `chat:presence` -> `{ groupId, onlineUserIds, onlineCount }`
-  - `chat:permissions:updated` -> `{ groupId, isChatEnabled, messagingMode }`
-  - `chat:group:activity` -> `{ groupId, lastMessage }`
-  - `chat:member:removed` -> `{ groupId, userId, reason }`
-  - `chat:group:deleted` -> `{ groupId }`
-
-### 4.2 Call & Live Signaling Events
-- `connect_live:join` -> Payload `{ sessionType: "call" | "live", sessionId }`
-- `connect_live:leave` -> Payload `{ sessionType: "call" | "live", sessionId }`
-- `call:initiate` -> Payload `{ callId, groupId, callScope, mediaType, targetUserIds, title? }` -> Ack `{ success: true, data: { call, rtc } }` -> Emit `call:incoming` to `user:${targetId}`
-- `call:incoming` (Server -> Target) -> `{ callId, groupId, groupName?, callScope, mediaType, title?, callerId, callerName, callerAvatarUrl?, startedAt }`
-- `call:respond` -> Payload `{ groupId, callId, action: "accept" | "reject" }` -> Ack `{ success: true, data: { callStatus, rtc? } }` -> Emit `call:accepted` (`{ callId, groupId, responderId, responderName }`) or `call:rejected` (`{ callId, groupId, responderId, responderName, callStatus }`)
-- `call:join` -> Payload `{ groupId, callId }` -> Ack `{ success: true, data: { call, rtc } }`
-- `call:leave` -> Payload `{ groupId, callId }`
-- `call:end` -> Payload `{ groupId, callId }` -> Emit `call:ended`: `{ callId, groupId, callStatus: "ended", endedAt }`
-- `call:missed` (Server -> Users) -> `{ callId, groupId }`
-- `live:start` -> Payload `{ sessionId, groupId, title, description?, allowMemberAudioRequests? }` -> Ack `{ success: true, data: { session, rtc } }` -> Emit `live:session:started`: `{ session }`
-- `live:join` -> Payload `{ groupId, sessionId }` -> Ack `{ success: true, data: { session, role, rtc } }`
-- `live:leave` -> Payload `{ groupId, sessionId }`
-- `live:end` -> Payload `{ groupId, sessionId }` -> Emit `live:session:ended`: `{ sessionId, groupId, endedAt }`
-
-### 4.3 WebRTC Peer Signaling Relay Events (Bi-Directional)
-- `webrtc:peer-joined` -> `{ sessionId, sessionType, groupId, userId, fullName, avatarUrl?, peerId, mediaType }`
-- `webrtc:peer-left` -> `{ sessionId, groupId, userId, peerId? }`
-- `webrtc:offer` -> `{ sessionId, sessionType, groupId, fromUserId, fromName, fromAvatarUrl?, fromPeerId, targetUserId, sdp: { type: "offer", sdp } }`
-- `webrtc:answer` -> `{ sessionId, sessionType, groupId, fromUserId, fromName, fromAvatarUrl?, fromPeerId, targetUserId, sdp: { type: "answer", sdp } }`
-- `webrtc:ice-candidate` -> `{ sessionId, sessionType, groupId, fromUserId, fromPeerId, targetUserId, candidate: { candidate, sdpMid, sdpMLineIndex, usernameFragment } }`
-- `webrtc:media-state` -> `{ sessionId, groupId, userId, isMuted?, isCameraOn? }`
+- Ran `npx tsc --noEmit` and `npm test` after the final edit: **passed (exit code 0, all 24 test suites passed)**.
