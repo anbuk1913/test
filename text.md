@@ -1,433 +1,477 @@
-✅ BEST OPTION: MongoDB Time Series Collection (Recommended)
+## 1. Group Posts (Detail, Rich Attachments & Edit)
 
-MongoDB has native time-series collections, optimized for exactly this use case.
+*(Also extend existing `GET` & `POST /api/v1/groups/:groupId/posts` to accept/return `attachments`, `links`, `scheduledAt`, `reactionCounts`, `myReaction`, `totalReactions`, and exclude `rejected`/`cancelled`/`failed`/unapproved `scheduled` posts from the default feed.)*
 
-    Create Time Series Collection
-    db.createCollection("temperature_readings", {
-    timeseries: {
-        timeField: "timestamp",
-        metaField: "device",
-        granularity: "seconds"
-    },
-    expireAfterSeconds: 60 * 60 * 24 * 31  // 1 month
-    })
-
-    Document Schema
-    {
-    timestamp: ISODate("2026-01-05T10:00:00Z"),
-    device: {
-        sensorId: "sensor_01",
-        location: "room_1"
-    },
-    temperature: 24.6,
-    unit: "C"
-    }
-
-Why this is perfect
-
-✅ Optimized storage (compressed)
-✅ Very fast inserts (30 sec interval is ideal)
-✅ Built-in TTL cleanup after 1 month
-✅ Efficient range queries (last 24h, last week, etc.)
-
-📊 Data Volume (You’re Safe)
-
-1 reading / 30 sec
-
-≈ 2,880 records/day
-
-≈ 86,400 records/month per sensor
-
-MongoDB handles this easily.
-
-🔍 Query Examples
-Last 1 hour
-
-    db.temperature_readings.find({
-      "device.sensorId": "sensor_01",
-      timestamp: { $gte: new Date(Date.now() - 3600 * 1000) }
-    })
-    
-    Average temperature per day
-    db.temperature_readings.aggregate([
-      { $match: { "device.sensorId": "sensor_01" } },
+### 1.1 Get Post Detail
+- **Endpoint:** `GET /api/v1/groups/:groupId/posts/:postId`
+- **Permissions:** Active approved group member
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "post_1",
+    "groupId": "grp_123",
+    "authorId": "usr_1",
+    "authorName": "Asha Nair",
+    "authorAvatarUrl": "https://.../avatar.jpg",
+    "title": "Weekly Study Notes",
+    "body": "Here are the updated materials.",
+    "linkedContentId": null,
+    "attachments": [
       {
-        $group: {
-          _id: {
-            $dateToString: { format: "%Y-%m-%d", date: "$timestamp" }
-          },
-          avgTemp: { $avg: "$temperature" }
-        }
+        "id": "media_1",
+        "type": "image",
+        "title": "agenda.jpg",
+        "url": "https://.../uploads/agenda.jpg",
+        "fileName": "agenda.jpg",
+        "mimeType": "image/jpeg",
+        "fileSize": 248120
       }
-    ])
+    ],
+    "links": [{ "title": "Reference Portal", "url": "https://example.org/notes" }],
+    "isPinned": false,
+    "status": "published",
+    "scheduledAt": null,
+    "commentCount": 3,
+    "reactionCounts": { "like": 5, "love": 2 },
+    "myReaction": "like",
+    "totalReactions": 7,
+    "createdAt": "2026-12-17T08:00:00.000Z",
+    "updatedAt": "2026-12-17T08:05:00.000Z"
+  }
+}
+```
 
-⚠️ If You CAN’T Use Time Series Collections
-
-(Older MongoDB versions)
-
-Normal Collection Schema
-
+### 1.2 Edit Group Post
+- **Endpoint:** `PATCH /api/v1/groups/:groupId/posts/:postId`
+- **Permissions:** Post author, Owner, or Admin/Content Admin with `moderate_posts` or `manage_content`
+- **Payload:**
+```json
+{
+  "title": "Updated Title",
+  "body": "Updated post message",
+  "linkedContentId": null,
+  "isPinned": false,
+  "attachments": [
     {
-      sensorId: "sensor_01",
-      temperature: 24.6,
-      timestamp: ISODate(),
-      expiresAt: ISODate("2026-02-05T00:00:00Z")
+      "id": "media_1",
+      "type": "document",
+      "title": "Handout.pdf",
+      "url": "https://.../uploads/handout.pdf",
+      "fileName": "Handout.pdf",
+      "mimeType": "application/pdf",
+      "fileSize": 512000
     }
-
-    Indexes
-    db.temps.createIndex({ timestamp: 1 })
-    db.temps.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
-
-🏆 Final Recommendation
-
-👉 MongoDB ≥ 5.0 → Use time-series collection
-👉 Use TTL expiry = 1 month
-👉 Store raw readings, compute aggregates on demand or via cron
-
-If you want, tell me:
-
-MongoDB version
-
-Single sensor or multiple sensors?
-
-Do you need hourly/daily aggregates stored too?
-
-I can optimize it even further 🚀
-
-where is the schema?
-
-Good question — MongoDB doesn’t enforce schemas like SQL, so people often get confused here.
-
-Below is the explicit schema definition you can follow (even though MongoDB is schema-less, this is the intended document shape).
-
-✅ Temperature Reading Schema (Time-Series)
-Logical Schema (what every document MUST look like)
-
-    TemperatureReading {
-      timestamp: Date,            // required (ISODate)
-      device: {                   // meta field (indexed automatically)
-        sensorId: String,         // required
-        location: String          // optional
-      },
-      temperature: Number,        // required
-      unit: String                // optional ("C" or "F")
-    }
-
-Example Document
-
-    {
-      timestamp: ISODate("2026-01-05T10:00:00Z"),
-      device: {
-        sensorId: "sensor_01",
-        location: "room_1"
-      },
-      temperature: 24.6,
-      unit: "C"
-    }
-
-🧱 Enforced Schema (Optional but Recommended)
-
-If you want MongoDB to enforce it, use JSON Schema validation.
-
-Create Collection with Validation
-
-    db.createCollection("temperature_readings", {
-      timeseries: {
-        timeField: "timestamp",
-        metaField: "device",
-        granularity: "seconds"
-      },
-      expireAfterSeconds: 60 * 60 * 24 * 31,
-      validator: {
-        $jsonSchema: {
-          bsonType: "object",
-          required: ["timestamp", "device", "temperature"],
-          properties: {
-            timestamp: {
-              bsonType: "date",
-              description: "Time of reading"
-            },
-            device: {
-              bsonType: "object",
-              required: ["sensorId"],
-              properties: {
-                sensorId: {
-                  bsonType: "string"
-                },
-                location: {
-                  bsonType: "string"
-                }
-              }
-            },
-            temperature: {
-              bsonType: "number",
-              description: "Temperature value"
-            },
-            unit: {
-              bsonType: "string",
-              enum: ["C", "F"]
-            }
-          }
-        }
-      }
-    })
-    
-
-Now MongoDB will reject invalid inserts 🚫
-
-📌 Summary
-
-Schema exists → as a document contract
-
-MongoDB doesn’t force it unless you add validation
-
-Time-series collections + JSON Schema = clean + safe
-
-If you want, I can:
-
-Convert this to Mongoose schema
-
-Optimize for multiple sensors
-
-Add hourly/daily aggregation schema
-
-Just tell me 👍
-
-is it like thinkspeak website ?
-
-Yes — exactly like ThingSpeak 👍
-What you’re building is essentially a ThingSpeak-style time-series temperature channel, just self-hosted with MongoDB.
-
-Let me map it clearly so it clicks.
-
-🔁 ThingSpeak vs Your MongoDB Setup
-🔹 ThingSpeak (conceptually)
-
-Channel = Sensor / Device
-
-Fields = temperature, humidity, etc.
-
-Entry = one reading every X seconds
-
-Time-based charts
-
-Data retention (free tier keeps limited history)
-
-🔹 Your MongoDB Equivalent
-ThingSpeak	MongoDB
-Channel	sensorId
-Field	temperature
-Entry	one document
-Timestamp	timestamp
-Retention	TTL (1 month)
-Graphs	frontend (Chart.js, Grafana, etc.)
-✅ Your MongoDB Schema (ThingSpeak-like)
-
-    {
-      timestamp: ISODate(),
-      device: {
-        sensorId: "sensor_01"
-      },
-      temperature: 25.1
-    }
-    
-
-Stored every 30 seconds, just like ThingSpeak updates.
-
-📊 Example: Same Query as ThingSpeak Chart
-“Show last 24 hours”
-
-    db.temperature_readings.find({
-      "device.sensorId": "sensor_01",
-      timestamp: {
-        $gte: new Date(Date.now() - 24 * 60 * 60 * 1000)
-      }
-    }).sort({ timestamp: 1 })
-    
-
-Feed this directly to a line chart.
-
-🏗 Architecture Comparison
-ThingSpeak
-Sensor → ThingSpeak Cloud → Chart
-
-You
-Sensor → API → MongoDB (time-series) → Chart
-
-
-✔ Full control
-✔ No rate limits
-✔ No vendor lock-in
-✔ Same data model
-
-🔥 Bonus: Multiple Fields (Like ThingSpeak)
-
-If later you want humidity, pressure, etc.:
-
-    {
-      timestamp: ISODate(),
-      device: { sensorId: "sensor_01" },
-      temperature: 25.1,
-      humidity: 60.2,
-      pressure: 1012
-    }
-
-
-Still valid in a time-series collection.
-
-🏁 Final Answer (Short)
-
-👉 Yes, what you’re designing is functionally the same as ThingSpeak, but you own the backend.
-
-If you want, I can:
-
-Design a ThingSpeak-like REST API
-
-Show Chart.js / Grafana integration
-
-Add channel keys / auth
-
-Just say the word 🚀
-
-give me full schema and example data
-
-Perfect 👍
-Below is a complete, clean, ThingSpeak-style MongoDB schema for temperature readings every 30 seconds, stored for 1 month, with example data.
-
-✅ Full MongoDB Schema (Time-Series)
-1️⃣ Collection Definition (with validation + TTL)
-
-    db.createCollection("temperature_readings", {
-      timeseries: {
-        timeField: "timestamp",
-        metaField: "meta",
-        granularity: "seconds"
-      },
-      expireAfterSeconds: 60 * 60 * 24 * 31, // 1 month
-      validator: {
-        $jsonSchema: {
-          bsonType: "object",
-          required: ["timestamp", "meta", "temperature"],
-          properties: {
-            timestamp: {
-              bsonType: "date",
-              description: "Time when temperature was recorded"
-            },
-            meta: {
-              bsonType: "object",
-              required: ["sensorId"],
-              properties: {
-                sensorId: {
-                  bsonType: "string",
-                  description: "Unique sensor / channel ID"
-                },
-                location: {
-                  bsonType: "string",
-                  description: "Physical location of sensor"
-                }
-              }
-            },
-            temperature: {
-              bsonType: "number",
-              description: "Temperature value"
-            },
-            unit: {
-              bsonType: "string",
-              enum: ["C", "F"],
-              description: "Temperature unit"
-            },
-            battery: {
-              bsonType: "number",
-              description: "Battery level percentage"
-            }
-          }
-        }
-      }
-    })
-
-2️⃣ Document Schema (What Each Record Looks Like)
-
-    TemperatureReading {
-      timestamp: Date,
-      meta: {
-        sensorId: String,
-        location?: String
-      },
-      temperature: Number,
-      unit?: "C" | "F",
-      battery?: Number
-    }
-
-3️⃣ Example Data (Realistic Inserts)
-Single Insert
-
-    db.temperature_readings.insertOne({
-      timestamp: ISODate("2026-01-05T10:00:00Z"),
-      meta: {
-        sensorId: "sensor_01",
-        location: "living_room"
-      },
-      temperature: 24.8,
-      unit: "C",
-      battery: 92
-    })
-
-Multiple Readings (Every 30 Seconds)
-
-    db.temperature_readings.insertMany([
+  ],
+  "links": [{ "title": "Slides", "url": "https://example.com/slides" }]
+}
+```
+- **Response (`200 OK`):** Updated `GroupPostItem` envelope (same `data` shape as 1.1).
+
+---
+
+## 2. Post Reactions
+
+Supported `reactionType`: `"like" | "dislike" | "love" | "celebrate" | "insightful" | "laugh" | "support"` (1 reaction per user per post).
+
+### 2.1 Add or Change Reaction
+- **Endpoint:** `PUT /api/v1/groups/:groupId/posts/:postId/reactions`
+- **Permissions:** Active approved group member
+- **Payload:**
+```json
+{
+  "reactionType": "love"
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Reaction saved.",
+  "data": {
+    "postId": "post_1",
+    "myReaction": "love",
+    "reactionCounts": { "like": 4, "love": 2, "dislike": 1 },
+    "totalReactions": 7
+  }
+}
+```
+
+### 2.2 Remove User's Reaction
+- **Endpoint:** `DELETE /api/v1/groups/:groupId/posts/:postId/reactions`
+- **Permissions:** Active approved group member
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Reaction removed.",
+  "data": {
+    "postId": "post_1",
+    "myReaction": null,
+    "reactionCounts": { "like": 4, "love": 1, "dislike": 1 },
+    "totalReactions": 6
+  }
+}
+```
+
+---
+
+## 3. Calendar & Events
+
+*(Also persist `coverImageUrl`, `visibility`, `endsAt`, and `notGoingCount` on existing `GET` / `POST /api/v1/groups/:groupId/events`.)*
+
+### 3.1 Get Event Detail
+- **Endpoint:** `GET /api/v1/groups/:groupId/events/:eventId`
+- **Permissions:** Approved member (`leaders_only` events restricted to `owner | admin | content_admin`)
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "evt_1",
+    "groupId": "grp_123",
+    "createdBy": "usr_admin",
+    "creatorName": "Arul M",
+    "title": "Community Townhall",
+    "description": "Quarterly planning and Q&A.",
+    "eventMode": "hybrid",
+    "locationText": "Main Hall, Floor 2",
+    "startsAt": "2026-12-22T12:30:00.000Z",
+    "endsAt": "2026-12-22T14:00:00.000Z",
+    "timezone": "Asia/Kolkata",
+    "meetingProvider": "zoom",
+    "meetingJoinUrl": "https://zoom.us/j/123456789",
+    "coverImageUrl": "https://.../uploads/cover.jpg",
+    "visibility": "all_members",
+    "status": "scheduled",
+    "goingCount": 14,
+    "interestedCount": 6,
+    "notGoingCount": 2,
+    "myRsvpStatus": "going",
+    "createdAt": "2026-12-17T06:00:00.000Z"
+  }
+}
+```
+
+### 3.2 Edit / Update Event
+- **Endpoint:** `PATCH /api/v1/groups/:groupId/events/:eventId`
+- **Permissions:** Owner or Group Admin with `manage_events` or `edit_group_info`
+- **Payload:**
+```json
+{
+  "title": "Updated Townhall",
+  "description": "Updated agenda",
+  "eventMode": "hybrid",
+  "locationText": "Room 301",
+  "startsAt": "2026-12-22T13:00:00.000Z",
+  "endsAt": "2026-12-22T14:30:00.000Z",
+  "timezone": "Asia/Kolkata",
+  "meetingProvider": "zoom",
+  "meetingJoinUrl": "https://zoom.us/j/987654321",
+  "coverImageUrl": "https://.../uploads/cover2.jpg",
+  "visibility": "all_members",
+  "status": "scheduled"
+}
+```
+- **Response (`200 OK`):** Updated `GroupEventItem` (same `data` shape as 3.1).
+
+### 3.3 List Event Attendees
+- **Endpoint:** `GET /api/v1/groups/:groupId/events/:eventId/attendees?status=going`
+- **Permissions:** Active approved group member
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "counts": { "going": 14, "interested": 6, "notGoing": 2 },
+    "attendees": [
       {
-        timestamp: ISODate("2026-01-05T10:00:00Z"),
-        meta: { sensorId: "sensor_01", location: "living_room" },
-        temperature: 24.8,
-        unit: "C"
-      },
-      {
-        timestamp: ISODate("2026-01-05T10:00:30Z"),
-        meta: { sensorId: "sensor_01", location: "living_room" },
-        temperature: 24.9,
-        unit: "C"
-      },
-      {
-        timestamp: ISODate("2026-01-05T10:01:00Z"),
-        meta: { sensorId: "sensor_01", location: "living_room" },
-        temperature: 25.0,
-        unit: "C"
+        "userId": "usr_1",
+        "fullName": "Priya Nair",
+        "avatarUrl": "https://.../priya.jpg",
+        "role": "member",
+        "rsvpStatus": "going",
+        "respondedAt": "2026-12-17T07:12:00.000Z"
       }
-    ])
+    ]
+  }
+}
+```
 
-4️⃣ Multiple Sensors (Like Multiple ThingSpeak Channels)
+### 3.4 Set Event Push Reminder
+- **Endpoint:** `PUT /api/v1/groups/:groupId/events/:eventId/reminder`
+- **Permissions:** Active approved group member
+- **Payload:**
+```json
+{
+  "enabled": true,
+  "minutesBefore": 60
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": { "eventId": "evt_1", "enabled": true, "minutesBefore": 60 }
+}
+```
 
-    {
-      timestamp: ISODate("2026-01-05T10:00:00Z"),
-      meta: {
-        sensorId: "sensor_02",
-        location: "bedroom"
-      },
-      temperature: 22.3,
-      unit: "C"
-    }
+---
 
-5️⃣ Useful Indexes (Optional)
+## 4. Pin Items
 
-Time-series collections auto-index time + meta, but if needed:
+Supported `itemType`: `"post" | "video" | "document" | "file" | "link"`.
 
-    db.temperature_readings.createIndex({ "meta.sensorId": 1 })
+### 4.1 List Pinned Items
+- **Endpoint:** `GET /api/v1/groups/:groupId/pins`
+- **Permissions:** Active approved group member
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": "pin_1",
+        "groupId": "grp_123",
+        "itemType": "video",
+        "targetId": "vid_99",
+        "title": "Orientation Walkthrough",
+        "summary": "Onboarding video",
+        "url": "https://youtube.com/watch?v=...",
+        "authorId": "usr_owner",
+        "authorName": "Arul M",
+        "pinnedBy": "usr_owner",
+        "pinnedByName": "Arul M",
+        "pinnedAt": "2026-12-17T05:30:00.000Z",
+        "sortOrder": 0,
+        "isAvailable": true,
+        "unavailableReason": null
+      }
+    ]
+  }
+}
+```
 
-🏁 Final Result
+### 4.2 Pin an Item
+- **Endpoint:** `POST /api/v1/groups/:groupId/pins`
+- **Permissions:** Owner, or Admin/Content Admin with `pin_items`, `moderate_posts`, or `manage_content`
+- **Payload:**
+```json
+{
+  "itemType": "post",
+  "targetId": "post_1",
+  "title": "Community Guidelines",
+  "summary": "Read before posting",
+  "url": null
+}
+```
+*(For `itemType: "link"`, omit `targetId` and send `title` + `url`.)*
+- **Response (`201 Created`):** Created `GroupPinnedItem` in `data`.
 
-✔ ThingSpeak-style
-✔ One record every 30 seconds
-✔ Auto-deleted after 1 month
-✔ Scales to many sensors
-✔ Chart-ready
+### 4.3 Unpin an Item
+- **Endpoint:** `DELETE /api/v1/groups/:groupId/pins/:pinId`
+- **Permissions:** Owner, or Admin/Content Admin with `pin_items`, `moderate_posts`, or `manage_content`
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Item unpinned from group."
+}
+```
 
-If you want next:
+### 4.4 Reorder Pinned Items
+- **Endpoint:** `PATCH /api/v1/groups/:groupId/pins/reorder`
+- **Permissions:** Owner, or Admin/Content Admin with `pin_items`, `moderate_posts`, or `manage_content`
+- **Payload:**
+```json
+{
+  "pinIds": ["pin_2", "pin_1", "pin_3"]
+}
+```
+- **Response (`200 OK`):** `{ "success": true, "message": "Pinned items order updated.", "data": { "items": [ ...ordered GroupPinnedItem ] } }`
 
-REST API schema
+---
 
-Mongoose schema
+## 5. Control Conversations (Extended Group Settings)
 
-Hourly/daily aggregate collections
+### 5.1 Update Conversation & Post Publish Policy
+- **Endpoint:** `PATCH /api/v1/groups/:groupId/settings` *(extends existing endpoint)*
+- **Permissions:** Owner or Group Admin with `manage_group_settings` or `edit_group_info`
+- **Payload:**
+```json
+{
+  "allowMemberPosts": true,
+  "allowMemberComments": false,
+  "requirePostApproval": true,
+  "postPublishPolicy": "approved_only"
+}
+```
+  - `postPublishPolicy`: `"all_members" | "approved_only" | "admins_only" | "content_admins_only"`
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "allowMemberPosts": true,
+    "allowMemberComments": false,
+    "requirePostApproval": true,
+    "requireContentApproval": true,
+    "allowAdminContentApproval": false,
+    "postPublishPolicy": "approved_only"
+  }
+}
+```
+> **Required Backend Enforcement:** Reject disallowed `POST /posts` (`403`, `POST_CREATION_RESTRICTED`) and disallowed `POST /posts/:postId/comments` (`403`, `COMMENTS_DISABLED`), while keeping previously published posts readable.
 
+---
 
-Grafana / Chart.js example
+## 6. Scheduled Posts & Automated Publishing
+
+> Requires a server-side UTC cron/queue worker (independent of mobile app) with atomic single-execution lock, approval gate (`pending_approval` cannot publish until approved), retry logic, and failure logging.
+
+### 6.1 List Scheduled Posts
+- **Endpoint:** `GET /api/v1/groups/:groupId/posts/scheduled?status=&page=1&limit=30`
+- **Permissions:** Member sees own scheduled posts; Moderators (`moderate_posts` / `owner`) see all group scheduled posts
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": "post_sched_1",
+        "groupId": "grp_123",
+        "authorId": "usr_1",
+        "authorName": "Asha Nair",
+        "title": "Friday Reminder",
+        "body": "Join us tomorrow morning!",
+        "status": "scheduled",
+        "scheduledAt": "2026-12-18T03:30:00.000Z",
+        "publishedAt": null,
+        "cancelledAt": null,
+        "failureReason": null,
+        "createdAt": "2026-12-17T05:00:00.000Z",
+        "updatedAt": "2026-12-17T05:00:00.000Z"
+      }
+    ],
+    "meta": { "page": 1, "limit": 30, "totalItems": 1, "totalPages": 1 }
+  }
+}
+```
+
+### 6.2 Reschedule / Edit Scheduled Post
+- **Endpoint:** `PATCH /api/v1/groups/:groupId/posts/:postId/schedule`
+- **Permissions:** Author (before publishing) or Moderator (`moderate_posts` / `manage_content` / `owner`)
+- **Payload:**
+```json
+{
+  "scheduledAt": "2026-12-19T04:00:00.000Z",
+  "title": "Updated Announcement",
+  "body": "Updated post copy"
+}
+```
+- **Response (`200 OK`):** Updated `GroupPostItem` in `data` (`409` if already published/cancelled, `422` if `scheduledAt` is in the past).
+
+### 6.3 Cancel Scheduled Post
+- **Endpoint:** `POST /api/v1/groups/:groupId/posts/:postId/cancel-schedule`
+- **Permissions:** Author or Moderator (`moderate_posts` / `manage_content` / `owner`)
+- **Payload:** `{}`
+- **Response (`200 OK`):** Updated `GroupPostItem` with `"status": "cancelled"` and `"cancelledAt"`.
+
+---
+
+## 7. Member Reminders & Preferences
+
+### 7.1 List Group Reminders
+- **Endpoint:** `GET /api/v1/groups/:groupId/reminders`
+- **Permissions:** Active approved group member
+- **Payload:** None
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": "rem_1",
+        "groupId": "grp_123",
+        "targetType": "event",
+        "targetId": "evt_1",
+        "title": "Townhall starts in 1 hour",
+        "message": "Check the Events tab for the Zoom link.",
+        "remindAt": "2026-12-22T11:30:00.000Z",
+        "minutesBefore": 60,
+        "audience": "all_members",
+        "status": "scheduled",
+        "createdBy": "usr_admin",
+        "creatorName": "Arul M",
+        "dedupeKey": "event:evt_1:2026-12-22T11:30:00.000Z:all_members",
+        "sentAt": null,
+        "failureReason": null,
+        "createdAt": "2026-12-17T06:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+### 7.2 Create Member / Activity Reminder
+- **Endpoint:** `POST /api/v1/groups/:groupId/reminders`
+- **Permissions:** Approved member for `audience: "me"`; Owner or permitted Admin/Moderator (`manage_events` or `moderate_posts`) for `audience: "all_members" | "leaders_only"`
+- **Payload:**
+```json
+{
+  "targetType": "event",
+  "targetId": "evt_1",
+  "title": "Townhall starts in 1 hour",
+  "message": "Check the Events tab for the Zoom link.",
+  "remindAt": "2026-12-22T11:30:00.000Z",
+  "minutesBefore": 60,
+  "audience": "all_members"
+}
+```
+- **Response (`201 Created`):** Created `GroupReminderItem` in `data` (`409` on duplicate `dedupeKey`, `422` if `remindAt` is in the past).
+
+### 7.3 Update / Cancel Reminder
+- **Update Endpoint:** `PATCH /api/v1/groups/:groupId/reminders/:reminderId`
+  - **Payload:** `{ "title"?: string, "message"?: string, "remindAt"?: string, "audience"?: "me" | "all_members" | "leaders_only", "status"?: "scheduled" | "cancelled" }`
+  - **Response (`200 OK`):** Updated `GroupReminderItem` in `data`
+- **Delete Endpoint:** `DELETE /api/v1/groups/:groupId/reminders/:reminderId`
+  - **Permissions:** Reminder creator, Owner, or Admin (`manage_events`)
+  - **Response (`200 OK`):** `{ "success": true, "message": "Reminder cancelled." }`
+
+### 7.4 Group Reminder Preferences
+- **Get Endpoint:** `GET /api/v1/groups/:groupId/reminders/preferences`
+- **Update Endpoint:** `PUT /api/v1/groups/:groupId/reminders/preferences`
+- **Permissions:** Active approved group member (per-user preference for `:groupId`)
+- **Payload (`PUT`):**
+```json
+{
+  "eventRemindersEnabled": true,
+  "scheduledActivityRemindersEnabled": true,
+  "defaultMinutesBefore": 30,
+  "preventDuplicateReminders": true
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "eventRemindersEnabled": true,
+    "scheduledActivityRemindersEnabled": true,
+    "defaultMinutesBefore": 30,
+    "preventDuplicateReminders": true
+  }
+}
+```
+> Reminder worker deliveries should also create in-app notifications in `/api/v1/notifications` using `type`: `group_event_reminder`, `group_activity_reminder`, `group_member_reminder`, `group_post_scheduled_published`, `group_post_pending_approval`, `group_post_approved`, or `group_post_rejected` with `data: { groupId, groupName }` so tapping them in the Notification Center opens the group directly.
