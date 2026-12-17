@@ -1,155 +1,148 @@
-### Mobile App & Docs Updates Made
+## 1. Connect Live — Pure WebRTC Audio/Video Calls & Live Streams
+*(Note: The app uses pure `react-native-webrtc` + Socket.IO signaling without LiveKit, so `"rtc"` returns `provider: "webrtc"`, `roomName`, `peerId`, and `iceServers`.)*
 
-1. **[groupCommunityApi.ts](file:///d:/project1/ContentStream/src/features/groups/api/groupCommunityApi.ts#L296-L315)**
-   - Extracted `normalizeCommentItem` to deduplicate comment mapping (accepting `body` or `content`).
-   - Wrapped `listPostComments`, `listCommentsForModeration`, `createPostComment`, and `moderatePostComment` in `wrapMissingApiError(...)` ([lines 492-586](file:///d:/project1/ContentStream/src/features/groups/api/groupCommunityApi.ts#L492-L586)) so missing backend routes return explicit error messages identifying the missing endpoint rather than raw `Endpoint not found`.
-2. **[GroupContentAdminDashboardScreen.tsx](file:///d:/project1/ContentStream/src/features/groups/screens/GroupContentAdminDashboardScreen.tsx#L841-L868)**
-   - Added `try / catch` with `Alert.alert('Comment Moderation Failed', ...)` around comment Hide/Restore/Delete actions.
-3. **[GROUP_POSTS_EVENTS_PINS_API_REQUIREMENTS.md](file:///d:/project1/ContentStream/docs/GROUP_POSTS_EVENTS_PINS_API_REQUIREMENTS.md#L479-L598)**
-   - Added full Sections **6.3 – 6.6** specifying every Post Comment & Moderation endpoint.
+### 1.1 Live Streams
+- **`POST /api/v1/groups/:groupId/live-sessions`** *(Owner / Admin)*
+  - **Payload:** `{ "title": "Sunday Service Live", "description": "Weekly live prayer", "allowMemberAudioRequests": false }`
+  - **Response (`201`):** `{ "success": true, "data": { "session": { "id": "live_1", "groupId": "grp_1", "hostUserId": "usr_1", "hostName": "Arul", "title": "Sunday Service Live", "status": "live", "participantCount": 1, "startedAt": "2026-12-17T12:00:00.000Z" }, "rtc": { "provider": "webrtc", "roomName": "grp_grp_1_live_live_1", "peerId": "ms_live_1_usr_1", "iceServers": [{ "urls": "stun:stun.l.google.com:19302" }] } } }`
+- **`GET /api/v1/groups/:groupId/live-sessions?status=live&page=1&limit=20`** *(Approved member)*
+  - **Response (`200`):** `{ "success": true, "data": { "items": [GroupLiveSession], "activeGroupCalls": [GroupCallSession] } }`
+- **`POST /api/v1/groups/:groupId/live-sessions/:sessionId/join`** *(Approved member)*
+  - **Payload:** `{}`
+  - **Response (`200`):** `{ "success": true, "data": { "session": GroupLiveSession, "role": "viewer", "rtc": RtcConnectionPayload } }`
+- **`POST /api/v1/groups/:groupId/live-sessions/:sessionId/leave`** *(Joined participant)*
+  - **Payload:** `{}`
+  - **Response (`200`):** `{ "success": true, "data": { "sessionId": "live_1", "participantCount": 18 } }`
+- **`POST /api/v1/groups/:groupId/live-sessions/:sessionId/end`** *(Host / Owner / Admin)*
+  - **Payload:** `{}`
+  - **Response (`200`):** `{ "success": true, "data": { "sessionId": "live_1", "status": "ended", "endedAt": "2026-12-17T13:00:00.000Z" } }`
 
----
+### 1.2 1:1 & Group Audio/Video Calls
+- **`POST /api/v1/groups/:groupId/calls`** *(Approved member; targets must be in `:groupId`)*
+  - **Payload:** `{ "callScope": "direct", "mediaType": "video", "targetUserIds": ["usr_2"], "title": "Optional Group Call Title" }`
+  - **Response (`201`):** `{ "success": true, "data": { "call": { "id": "call_1", "groupId": "grp_1", "callScope": "direct", "mediaType": "video", "initiatorId": "usr_1", "initiatorName": "Arul", "peerUserId": "usr_2", "status": "ringing", "participantCount": 1, "startedAt": "2026-12-17T12:10:00.000Z" }, "rtc": { "provider": "webrtc", "roomName": "grp_grp_1_call_call_1", "peerId": "ms_call_1_usr_1", "iceServers": [{ "urls": "stun:stun.l.google.com:19302" }] } } }`
+- **`GET /api/v1/groups/:groupId/calls/:callId`** *(Approved member; caller/callee only for `direct`)*
+  - **Response (`200`):** `{ "success": true, "data": { "id": "call_1", "groupId": "grp_1", "callScope": "direct", "mediaType": "video", "status": "active", "initiatorId": "usr_1", "participantCount": 2, "startedAt": "...", "endedAt": null } }`
+- **`POST /api/v1/groups/:groupId/calls/:callId/respond`** *(Invited member)*
+  - **Payload:** `{ "action": "accept" }` (`"accept" | "reject"`)
+  - **Response (`200`):** `{ "success": true, "data": { "callStatus": "active", "rtc": RtcConnectionPayload } }` *(or `{ "callStatus": "rejected" }`)*
+- **`POST /api/v1/groups/:groupId/calls/:callId/join`** *(Approved member for `group` calls)*
+  - **Payload:** `{}`
+  - **Response (`200`):** `{ "success": true, "data": { "call": GroupCallSession, "rtc": RtcConnectionPayload } }`
+- **`POST /api/v1/groups/:groupId/calls/:callId/leave`** *(Participant)*
+  - **Payload:** `{}`
+  - **Response (`200`):** `{ "success": true, "data": { "callId": "call_1", "callStatus": "active", "remainingParticipants": 2 } }`
+- **`POST /api/v1/groups/:groupId/calls/:callId/end`** *(Caller / Direct participant / Owner / Admin)*
+  - **Payload:** `{}`
+  - **Response (`200`):** `{ "success": true, "data": { "callId": "call_1", "callStatus": "ended", "endedAt": "2026-12-17T12:25:00.000Z" } }`
+- **`POST /api/v1/groups/:groupId/calls/:callId/invite`** *(Call participant)*
+  - **Payload:** `{ "userIds": ["usr_4", "usr_5"] }`
+  - **Response (`200`):** `{ "success": true, "data": { "invitedUserIds": ["usr_4", "usr_5"] } }`
+- **`GET /api/v1/groups/:groupId/connect-live/sessions/:sessionId/participants?sessionType=call`** *(Approved member)*
+  - **Response (`200`):** `{ "success": true, "data": { "sessionId": "call_1", "items": [{ "userId": "usr_1", "fullName": "Arul", "avatarUrl": null, "groupRole": "owner", "sessionRole": "host", "isMuted": false, "isCameraOn": true, "isSpeaking": false, "joinedAt": "..." }] } }`
+- **`POST /api/v1/groups/:groupId/connect-live/sessions/:sessionId/participants/:targetUserId/moderate`** *(Host / Owner / Admin)*
+  - **Payload:** `{ "sessionType": "call", "action": "mute" }` (`"mute" | "disable_camera" | "remove"`)
+  - **Response (`200`):** `{ "success": true, "data": { "targetUserId": "usr_2", "action": "mute" } }`
 
-### Required Backend Comment APIs (Endpoints, Payloads & Responses)
-
-> **Common Requirements for All Endpoints:**
-> - **Auth Header:** `Authorization: Bearer <jwt_access_token>` (`401 Unauthorized` if missing/invalid).
-> - **Membership:** User must be an active approved member of `:groupId` (`403 Forbidden` otherwise).
-
----
-
-#### 1. Create Post Comment *(currently failing with 404)*
-- **Method & Endpoint:** `POST /api/v1/groups/:groupId/posts/:postId/comments`
-- **Permissions:** Active group member allowed by `commentPolicy` (`"all_members"` | `"admins_only"` | `"disabled"`), `allowMemberComments`, and per-post `commentsDisabled === false`.
-- **Request Payload:**
-```json
-{
-  "body": "Thanks for sharing this update!"
-}
-```
-- **Success Response (`201 Created`):**
-```json
-{
-  "success": true,
-  "message": "Comment posted successfully.",
-  "data": {
-    "id": "cmt_01J...",
-    "postId": "post_01J...",
-    "groupId": "grp_123",
-    "authorId": "usr_1",
-    "authorName": "Asha Nair",
-    "authorAvatarUrl": "https://.../avatar.jpg",
-    "body": "Thanks for sharing this update!",
-    "status": "published",
-    "moderationNote": null,
-    "createdAt": "2026-12-17T06:15:00.000Z"
-  }
-}
-```
-- **Side Effect & Errors:** Increment post `commentCount`; return `403 Forbidden` (`code: "COMMENTS_DISABLED"`), `404 Post Not Found`, `422 Unprocessable Entity` (empty `body`).
-
----
-
-#### 2. List Post Comments
-- **Method & Endpoint:** `GET /api/v1/groups/:groupId/posts/:postId/comments`
-- **Permissions:** Active approved member of `:groupId`.
-- **Request Payload:** None (optional `page`, `limit` query params).
-- **Success Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "id": "cmt_01J...",
-      "postId": "post_01J...",
-      "groupId": "grp_123",
-      "authorId": "usr_1",
-      "authorName": "Asha Nair",
-      "authorAvatarUrl": "https://.../avatar.jpg",
-      "body": "Thanks for sharing this update!",
-      "status": "published",
-      "moderationNote": null,
-      "createdAt": "2026-12-17T06:15:00.000Z"
-    }
-  ]
-}
-```
-*(Mobile client also accepts `{ "data": { "items": [...] } }` or `{ "data": { "comments": [...] } }`.)*
+### 1.3 Required Socket.IO Relay Events (for WebRTC Peer Audio/Video & Notifications)
+- **Session Room Join/Leave:**
+  - Client -> Server: `connect_live:join` `{ sessionType, sessionId, groupId }`, `connect_live:leave` `{ sessionType, sessionId }`
+- **WebRTC Signaling Relay** *(must forward between peers in `connect_live:${sessionType}:${sessionId}` or `user:${targetUserId}`)*:
+  - `webrtc:peer-joined`: `{ sessionId, sessionType, groupId, userId, fullName, avatarUrl, peerId, mediaType }`
+  - `webrtc:peer-left`: `{ sessionId, groupId, userId, peerId }`
+  - `webrtc:offer`: `{ sessionId, sessionType, groupId, fromUserId, fromName, fromAvatarUrl, fromPeerId, targetUserId, sdp }`
+  - `webrtc:answer`: `{ sessionId, sessionType, groupId, fromUserId, fromName, fromAvatarUrl, fromPeerId, targetUserId, sdp }`
+  - `webrtc:ice-candidate`: `{ sessionId, sessionType, groupId, fromUserId, fromPeerId, targetUserId, candidate }`
+  - `webrtc:media-state`: `{ sessionId, groupId, userId, isMuted, isCameraOn }`
+- **Call & Live Push/Socket Alerts:**
+  - Server -> User/Group rooms: `call:incoming`, `call:accepted`, `call:rejected`, `call:missed`, `call:ended`, `live:session:started`, `live:session:ended`, `live:participants:updated`, `connect_live:participant:moderated`.
+  - Push `data` on `live:start` / `call:initiate`: `{ "type": "connect_live_incoming_call", "screen": "IncomingCall", "groupId": "...", "callId": "...", "callScope": "group", "mediaType": "video", "callerId": "...", "callerName": "..." }`.
 
 ---
 
-#### 3. Moderate / Delete Post Comment
-- **Method & Endpoint:** `PATCH /api/v1/groups/:groupId/posts/:postId/comments/:commentId/moderate`
-- **Permissions:**
-  - Comment author: `"delete"` only.
-  - Owner / Admin / Content Admin (`moderate_comments`, `moderate_posts`, or `manage_content`): `"hide" | "restore" | "delete"`.
-- **Request Payload:**
-```json
-{
-  "action": "hide",
-  "note": "Off-topic reply"
-}
-```
-- **Success Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "id": "cmt_01J...",
-    "postId": "post_01J...",
-    "groupId": "grp_123",
-    "status": "hidden",
-    "moderationNote": "Off-topic reply"
-  }
-}
-```
+## 2. Group Posts, Reactions, Comments, Pins, Settings & Scheduler
+
+### 2.1 Group Posts & Reactions
+- **`GET /api/v1/groups/:groupId/posts/:postId`** *(Approved member)*
+  - **Response (`200`):** `{ "success": true, "data": { "id": "post_1", "groupId": "grp_1", "authorId": "usr_1", "authorName": "Asha", "title": "Weekly Notes", "body": "...", "attachments": [...], "links": [...], "isPinned": false, "commentsDisabled": false, "status": "published", "commentCount": 3, "reactionCounts": { "like": 5, "love": 2 }, "myReaction": "like", "totalReactions": 7, "createdAt": "...", "updatedAt": "..." } }`
+- **`PATCH /api/v1/groups/:groupId/posts/:postId`** *(Author / `moderate_posts` / `manage_content` / Owner)*
+  - **Payload:** `{ "title": "Updated", "body": "...", "linkedContentId": null, "isPinned": false, "attachments": [...], "links": [...] }`
+  - **Response (`200`):** `{ "success": true, "data": GroupPostItem }`
+- **`PUT /api/v1/groups/:groupId/posts/:postId/reactions`** *(Approved member)*
+  - **Payload:** `{ "reactionType": "love" }` (`"like" | "dislike" | "love" | "celebrate" | "insightful" | "laugh" | "support"`)
+  - **Response (`200`):** `{ "success": true, "data": { "postId": "post_1", "myReaction": "love", "reactionCounts": { "like": 4, "love": 2 }, "totalReactions": 6 } }`
+- **`DELETE /api/v1/groups/:groupId/posts/:postId/reactions`** *(Approved member)*
+  - **Response (`200`):** `{ "success": true, "data": { "postId": "post_1", "myReaction": null, "reactionCounts": { "like": 4, "love": 1 }, "totalReactions": 5 } }`
+
+### 2.2 Comments, Control Conversations & Moderation
+- **`GET /api/v1/groups/:groupId/settings` & `PATCH /api/v1/groups/:groupId/settings`** *(Owner / Admin `manage_group_settings`)*
+  - **Payload (`PATCH`):** `{ "allowMemberPosts": true, "allowMemberComments": false, "requirePostApproval": true, "postPublishPolicy": "approved_only", "commentPolicy": "admins_only" }`
+  - **Response (`200`):** `{ "success": true, "data": { "allowMemberPosts": true, "allowMemberComments": false, "requirePostApproval": true, "postPublishPolicy": "approved_only", "commentPolicy": "admins_only" } }`
+- **`PATCH /api/v1/groups/:groupId/posts/:postId/comments-setting`** *(Owner / Admin / Content Admin)*
+  - **Payload:** `{ "commentsDisabled": true, "allowComments": false }`
+  - **Response (`200`):** `{ "success": true, "data": GroupPostItem }`
+- **`GET /api/v1/groups/:groupId/posts/:postId/comments?page=1&limit=20`** *(Approved member)*
+  - **Response (`200`):** `{ "success": true, "data": [{ "id": "cmt_1", "postId": "post_1", "groupId": "grp_1", "authorId": "usr_1", "authorName": "Asha", "body": "...", "status": "published", "moderationNote": null, "createdAt": "..." }] }`
+- **`POST /api/v1/groups/:groupId/posts/:postId/comments`** *(Approved member; enforces `commentPolicy` & `commentsDisabled`)*
+  - **Payload:** `{ "body": "Thanks for sharing!" }`
+  - **Response (`201`):** `{ "success": true, "data": GroupPostCommentItem }` *(also emit push/Socket `post:comment:created` with `{ type: "group_post_comment", groupId, postId, commentId, authorId, authorName, body }`)*
+- **`PATCH /api/v1/groups/:groupId/posts/:postId/comments/:commentId/moderate`** *(Author for `"delete"`, or Owner/Admin/Content Admin)*
+  - **Payload:** `{ "action": "hide", "note": "Off-topic" }` (`"hide" | "restore" | "delete"`)
+  - **Response (`200`):** `{ "success": true, "data": { "id": "cmt_1", "postId": "post_1", "groupId": "grp_1", "status": "hidden", "moderationNote": "Off-topic" } }`
+- **`GET /api/v1/groups/:groupId/comments/moderation?status=all&search=&page=1&limit=30`** *(Owner / Admin / Content Admin)*
+  - **Response (`200`):** `{ "success": true, "data": { "items": [GroupPostCommentItem], "meta": { "currentPage": 1, "totalPages": 1 } } }`
+
+### 2.3 Pin Items
+- **`GET /api/v1/groups/:groupId/pins`** *(Approved member)*
+  - **Response (`200`):** `{ "success": true, "data": { "items": [{ "id": "pin_1", "groupId": "grp_1", "itemType": "video", "targetId": "vid_1", "title": "Orientation", "url": "https://...", "authorName": "Arul", "pinnedAt": "...", "sortOrder": 0, "isAvailable": true }] } }`
+- **`POST /api/v1/groups/:groupId/pins`** *(Owner / Admin / Content Admin with `pin_items` / `moderate_posts` / `manage_content`)*
+  - **Payload:** `{ "itemType": "post", "targetId": "post_1", "title": "Guidelines", "summary": "...", "url": null }`
+  - **Response (`201`):** `{ "success": true, "data": GroupPinItem }`
+- **`DELETE /api/v1/groups/:groupId/pins/:pinId`** *(Owner / Admin / Content Admin)*
+  - **Response (`200`):** `{ "success": true, "message": "Item unpinned from group." }`
+- **`PATCH /api/v1/groups/:groupId/pins/reorder`** *(Owner / Admin / Content Admin)*
+  - **Payload:** `{ "pinIds": ["pin_2", "pin_1"] }`
+  - **Response (`200`):** `{ "success": true, "data": { "items": [GroupPinItem] } }`
+
+### 2.4 Calendar Events & Scheduled Posts / Reminders
+- **`GET /api/v1/groups/:groupId/events/:eventId`** *(Approved member)* -> **Response (`200`):** `{ "success": true, "data": GroupEventItem }`
+- **`PATCH /api/v1/groups/:groupId/events/:eventId`** *(Owner / Admin `manage_events`)* -> **Payload:** `{ "title", "description", "eventMode", "locationText", "startsAt", "endsAt", "timezone", "meetingProvider", "meetingJoinUrl", "coverImageUrl", "visibility" }` -> **Response (`200`):** `{ "success": true, "data": GroupEventItem }`
+- **`GET /api/v1/groups/:groupId/events/:eventId/attendees?status=going`** *(Approved member)* -> **Response (`200`):** `{ "success": true, "data": { "counts": { "going": 14, "interested": 6, "notGoing": 2 }, "attendees": [{ "userId": "usr_1", "fullName": "Priya", "rsvpStatus": "going", "respondedAt": "..." }] } }`
+- **`PUT /api/v1/groups/:groupId/events/:eventId/reminder`** *(Approved member)* -> **Payload:** `{ "enabled": true, "minutesBefore": 60 }` -> **Response (`200`):** `{ "success": true, "data": { "eventId": "evt_1", "enabled": true, "minutesBefore": 60 } }`
+- **`GET /api/v1/groups/:groupId/posts/scheduled?status=&page=1&limit=30`** -> **Response (`200`):** `{ "success": true, "data": { "items": [GroupPostItem], "meta": { "page": 1, "limit": 30, "totalItems": 1, "totalPages": 1 } } }`
+- **`PATCH /api/v1/groups/:groupId/posts/:postId/schedule`** -> **Payload:** `{ "scheduledAt": "2026-12-19T04:00:00.000Z", "title": "...", "body": "..." }` -> **Response (`200`):** `{ "success": true, "data": GroupPostItem }`
+- **`POST /api/v1/groups/:groupId/posts/:postId/cancel-schedule`** -> **Payload:** `{}` -> **Response (`200`):** `{ "success": true, "data": GroupPostItem }`
+- **`GET /api/v1/groups/:groupId/reminders` / `POST /api/v1/groups/:groupId/reminders` / `PATCH|DELETE /api/v1/groups/:groupId/reminders/:reminderId`**
+  - **Create Payload:** `{ "targetType": "event", "targetId": "evt_1", "title": "Starts in 1h", "message": "...", "remindAt": "2026-12-22T11:30:00.000Z", "minutesBefore": 60, "audience": "all_members" }`
+  - **Response (`201`):** `{ "success": true, "data": GroupReminderItem }`
+- **`GET / PUT /api/v1/groups/:groupId/reminders/preferences`**
+  - **Payload (`PUT`):** `{ "eventRemindersEnabled": true, "scheduledActivityRemindersEnabled": true, "defaultMinutesBefore": 30, "preventDuplicateReminders": true }`
+  - **Response (`200`):** `{ "success": true, "data": GroupReminderPreferences }`
 
 ---
 
-#### 4. List Group Comments for Moderation
-- **Method & Endpoint:** `GET /api/v1/groups/:groupId/comments/moderation?status=all&search=&page=1&limit=30`
-- **Permissions:** Owner / Admin / Content Admin holding `moderate_comments`, `moderate_posts`, or `manage_content`.
-- **Success Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "items": [
-      {
-        "id": "cmt_01J...",
-        "postId": "post_01J...",
-        "postTitle": "Weekly Study Notes",
-        "groupId": "grp_123",
-        "authorId": "usr_2",
-        "authorName": "Ravi Kumar",
-        "authorAvatarUrl": null,
-        "body": "Where is the attachment?",
-        "status": "published",
-        "moderationNote": null,
-        "createdAt": "2026-12-17T06:20:00.000Z"
-      }
-    ],
-    "meta": { "currentPage": 1, "totalPages": 1 }
-  }
-}
-```
+## 3. YouTube New Video Notifications
+
+- **`GET /api/v1/youtube/subscriptions`** *(Authenticated user)*
+  - **Response (`200`):** `{ "success": true, "data": { "items": [{ "id": "ytsub_01", "channelId": "UC...", "channelTitle": "MeraSaathi Official", "channelHandle": "@merasaathi", "thumbnailUrl": "https://...", "notificationsEnabled": true, "lastKnownVideoId": "dQw4w9WgXcQ", "lastVideoPublishedAt": "2026-12-17T10:30:00.000Z", "subscribedAt": "2026-12-17T08:00:00.000Z" }] } }`
+- **`POST /api/v1/youtube/subscriptions`** *(Authenticated user)*
+  - **Payload:** `{ "channelId": "UC...", "channelTitle": "MeraSaathi Official", "channelHandle": "@merasaathi", "thumbnailUrl": "https://...", "notificationsEnabled": true }`
+  - **Response (`201` / `200`):** `{ "success": true, "data": { "id": "ytsub_01", "channelId": "UC...", "channelTitle": "...", "notificationsEnabled": true, "subscribedAt": "..." } }`
+- **`DELETE /api/v1/youtube/subscriptions/:channelId`** *(Authenticated user)*
+  - **Response (`200`):** `{ "success": true, "data": { "channelId": "UC...", "isSubscribed": false } }`
+- **`PATCH /api/v1/youtube/subscriptions/:channelId/preferences`** *(Authenticated user)*
+  - **Payload:** `{ "notificationsEnabled": false }`
+  - **Response (`200`):** `{ "success": true, "data": { "id": "ytsub_01", "channelId": "UC...", "notificationsEnabled": false } }`
+- **`GET / PATCH /api/v1/notifications/preferences`** *(Extension to existing endpoint)*
+  - **Payload (`PATCH`):** `{ "youtubeNewVideo": true, "typePreferences": { "youtube_new_video": true } }`
+  - **Worker / Push `data` Payload** *(when backend cron detects new upload)*: `{ "type": "youtube_new_video", "screen": "VideoDetails", "youtubeVideoId": "...", "videoTitle": "...", "thumbnailUrl": "...", "youtubeUrl": "...", "channelId": "...", "channelName": "...", "publishedAt": "..." }`.
 
 ---
 
-#### 5. Lock / Unlock Comments on an Individual Post
-- **Method & Endpoint:** `PATCH /api/v1/groups/:groupId/posts/:postId/comments-setting` *(client also falls back to `PATCH /api/v1/groups/:groupId/posts/:postId`)*
-- **Permissions:** Owner / Admin / Content Admin (`moderate_comments`, `moderate_posts`, or `manage_content`).
-- **Request Payload:**
-```json
-{
-  "commentsDisabled": true,
-  "allowComments": false
-}
-```
-- **Success Response (`200 OK`):** Returns the updated `GroupPostItem` inside `{ "success": true, "data": { ... } }` with `"commentsDisabled": true`.
+## 4. Group Chat — Push & Real-Time Activity Delivery
 
----
-
-### Verification
-
-- Ran `npx tsc --noEmit` and `npm test` after the final edit: **passed (exit code 0, all 24 test suites passed)**.
+Group chat REST endpoints (`/groups/:groupId/chat/messages`, `/chat/read`, `/chat/unread-summary`, `/chat/permissions`) are already integrated in [groupChatApi.ts](file:///d:/project1/ContentStream/src/features/groupChat/api/groupChatApi.ts), and Socket listeners in [chatSocketService.ts](file:///d:/project1/ContentStream/src/features/groupChat/services/chatSocketService.ts) require the backend to:
+- Emit **`chat:message:new`** (and/or `chat:group:activity`) to **both** the group room (`group:${groupId}`) and each offline/non-viewing member's `user:${userId}` room whenever `chat:send` or `POST /groups/:groupId/chat/messages` succeeds:
+  - **Payload:** `{ "id": "msg_1", "groupId": "grp_1", "senderId": "usr_1", "senderName": "Asha", "content": "Hello", "clientMessageId": "...", "createdAt": "2026-12-17T10:00:00.000Z" }`
+- Dispatch **FCM / Expo Push** to group members not currently in `group:${groupId}` with `data`:
+  - **Payload:** `{ "type": "group_chat_message", "groupId": "grp_1", "groupName": "Choir Chat", "messageId": "msg_1" }`.
