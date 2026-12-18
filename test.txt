@@ -1,1 +1,11 @@
-.
+OTP - Customer
+
+TEMP-0066
+
+email
+Customer_Name
+otpCode
+otpDuration
+Contact_Number
+Support_URL
+Current_Year
