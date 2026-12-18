@@ -1,1 +1,300 @@
-.
+]
+
+## 1. Group Types (Only if `/api/v1/admin/group-types` Returns `403` for Regular Users or Lacks Template Mutations)
+
+### 1.1 Public / Member-Readable Group Types List (if `/admin/group-types` is admin-only)
+* **Endpoint:** `GET /api/v1/group-types`
+* **Payload:** None
+* **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "groupTypeId": 3,
+      "code": "CHURCH",
+      "name": "Church",
+      "allowsUserCreation": true,
+      "isActive": true,
+      "sortOrder": 3,
+      "attributeSchema": [
+        { "key": "churchName", "label": "Church Name", "type": "text", "required": true, "maxLength": 120 },
+        { "key": "pastorName", "label": "Pastor Name", "type": "text", "required": true, "maxLength": 100 },
+        { "key": "address", "label": "Address", "type": "textarea", "required": true, "maxLength": 300 },
+        { "key": "contactDetails", "label": "Contact Details", "type": "phone", "required": false }
+      ]
+    }
+  ]
+}
+```
+
+### 1.2 Create / Update / Deactivate Form Template (only if missing on `/api/v1/admin/group-types`)
+* **`POST /api/v1/admin/group-types`**
+  - **Payload:** `{ "code": "PTA_BOARD", "name": "PTA Board", "allowsUserCreation": true, "isActive": true, "sortOrder": 6, "attributeSchema": [...] }`
+  - **Response (`201 Created`):** `{ "success": true, "data": { ...GroupTypeOption } }`
+* **`PATCH /api/v1/admin/group-types/:groupTypeId`**
+  - **Payload:** `{ "name": "PTA Board", "isActive": true, "attributeSchema": [...] }`
+  - **Response (`200 OK`):** `{ "success": true, "data": { ...GroupTypeOption } }`
+* **`DELETE /api/v1/admin/group-types/:groupTypeId`**
+  - **Payload:** None
+  - **Response (`200 OK`):** `{ "success": true, "data": { "groupTypeId": 6, "isActive": false } }`
+
+---
+
+## 2. Group Album Download Restriction & Settings Extensions (Missing Fields on Existing Settings Endpoint)
+
+### 2.1 Update Album Download & Conversation Settings
+* **Endpoint:** `PATCH /api/v1/groups/:groupId/settings` *(also return these fields on `GET /api/v1/groups/:groupId/settings` and `GET /api/v1/groups/:groupId`)*
+* **Payload:**
+```json
+{
+  "allowAlbumDownloads": false,
+  "preventAlbumDownloads": true,
+  "allowMemberPosts": true,
+  "allowMemberComments": false,
+  "requirePostApproval": true,
+  "postPublishPolicy": "approved_only",
+  "commentPolicy": "admins_only"
+}
+```
+* **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "allowMemberPosts": true,
+    "allowMemberComments": false,
+    "requirePostApproval": true,
+    "requireContentApproval": true,
+    "allowAdminContentApproval": false,
+    "allowAlbumDownloads": false,
+    "postPublishPolicy": "approved_only",
+    "commentPolicy": "admins_only",
+    "joinPolicy": "INVITE_ONLY"
+  }
+}
+```
+
+---
+
+## 3. Group Posts, Reactions & Comment Controls
+
+### 3.1 Get Single Post Detail
+* **Endpoint:** `GET /api/v1/groups/:groupId/posts/:postId`
+* **Payload:** None
+* **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "post_01J...",
+    "groupId": "grp_123",
+    "authorId": "usr_1",
+    "authorName": "Asha Nair",
+    "title": "Weekly Study Notes",
+    "body": "Here are the updated materials.",
+    "attachments": [{ "id": "media_1", "type": "image", "title": "agenda.jpg", "url": "https://.../agenda.jpg", "mimeType": "image/jpeg" }],
+    "links": [{ "title": "Reference", "url": "https://example.org/notes" }],
+    "isPinned": false,
+    "commentsDisabled": false,
+    "status": "published",
+    "commentCount": 3,
+    "reactionCounts": { "like": 5, "love": 2 },
+    "myReaction": "like",
+    "totalReactions": 7,
+    "createdAt": "2026-12-17T08:00:00.000Z",
+    "updatedAt": "2026-12-17T08:05:00.000Z"
+  }
+}
+```
+
+### 3.2 Update / Edit Group Post
+* **Endpoint:** `PATCH /api/v1/groups/:groupId/posts/:postId`
+* **Payload:**
+```json
+{
+  "title": "Updated Post Title",
+  "body": "Updated discussion body text.",
+  "linkedContentId": null,
+  "isPinned": false,
+  "attachments": [{ "id": "media_1", "type": "document", "title": "Handout.pdf", "url": "https://.../handout.pdf", "mimeType": "application/pdf" }],
+  "links": [{ "title": "Slides", "url": "https://example.com/slides" }]
+}
+```
+* **Response (`200 OK`):** `{ "success": true, "data": { ...GroupPostItem } }`
+
+### 3.3 Add / Change Post Reaction
+* **Endpoint:** `PUT /api/v1/groups/:groupId/posts/:postId/reactions`
+* **Payload:** `{ "reactionType": "love" }` *(Enum: `"like" | "dislike" | "love" | "celebrate" | "insightful" | "laugh" | "support"`)*
+* **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": { "postId": "post_01J...", "myReaction": "love", "reactionCounts": { "like": 4, "love": 2 }, "totalReactions": 6 }
+}
+```
+
+### 3.4 Remove Post Reaction
+* **Endpoint:** `DELETE /api/v1/groups/:groupId/posts/:postId/reactions`
+* **Payload:** None
+* **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": { "postId": "post_01J...", "myReaction": null, "reactionCounts": { "like": 4, "love": 1 }, "totalReactions": 5 }
+}
+```
+
+### 3.5 Lock / Unlock Comments on an Individual Post
+* **Endpoint:** `PATCH /api/v1/groups/:groupId/posts/:postId/comments-setting`
+* **Payload:** `{ "commentsDisabled": true, "allowComments": false }`
+* **Response (`200 OK`):** `{ "success": true, "data": { ...GroupPostItem, "commentsDisabled": true } }`
+
+### 3.6 List Post Comments
+* **Endpoint:** `GET /api/v1/groups/:groupId/posts/:postId/comments`
+* **Payload:** None
+* **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": [
+    { "id": "cmt_01J...", "postId": "post_01J...", "groupId": "grp_123", "authorId": "usr_1", "authorName": "Asha Nair", "body": "Thanks!", "status": "published", "createdAt": "2026-12-17T06:15:00.000Z" }
+  ]
+}
+```
+
+### 3.7 Create Post Comment
+* **Endpoint:** `POST /api/v1/groups/:groupId/posts/:postId/comments`
+* **Payload:** `{ "body": "Thanks for sharing!" }`
+* **Response (`201 Created`):** `{ "success": true, "data": { "id": "cmt_01J...", "postId": "post_01J...", "groupId": "grp_123", "authorId": "usr_1", "authorName": "Asha Nair", "body": "Thanks for sharing!", "status": "published", "createdAt": "2026-12-17T06:15:00.000Z" } }`
+
+### 3.8 Moderate / Delete Post Comment
+* **Endpoint:** `PATCH /api/v1/groups/:groupId/posts/:postId/comments/:commentId/moderate`
+* **Payload:** `{ "action": "hide", "note": "Off-topic reply" }` *(Enum: `"hide" | "restore" | "delete"`)*
+* **Response (`200 OK`):** `{ "success": true, "data": { "id": "cmt_01J...", "postId": "post_01J...", "groupId": "grp_123", "status": "hidden", "moderationNote": "Off-topic reply" } }`
+
+### 3.9 List Comments for Moderation
+* **Endpoint:** `GET /api/v1/groups/:groupId/comments/moderation?status=all&search=&page=1&limit=30`
+* **Payload:** None
+* **Response (`200 OK`):** `{ "success": true, "data": { "items": [ GroupPostCommentItem ], "meta": { "currentPage": 1, "totalPages": 1 } } }`
+
+---
+
+## 4. Calendar/Events, Pin Items, Scheduled Posts & Reminders
+
+### 4.1 Get Event Detail
+* **Endpoint:** `GET /api/v1/groups/:groupId/events/:eventId`
+* **Payload:** None
+* **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "evt_01J...",
+    "groupId": "grp_123",
+    "title": "Community Townhall",
+    "eventMode": "hybrid",
+    "locationText": "Main Hall",
+    "startsAt": "2026-12-22T12:30:00.000Z",
+    "endsAt": "2026-12-22T14:00:00.000Z",
+    "timezone": "Asia/Kolkata",
+    "meetingProvider": "zoom",
+    "meetingJoinUrl": "https://zoom.us/j/123456789",
+    "coverImageUrl": "https://.../cover.jpg",
+    "visibility": "all_members",
+    "status": "scheduled",
+    "goingCount": 14,
+    "interestedCount": 6,
+    "notGoingCount": 2,
+    "myRsvpStatus": "going"
+  }
+}
+```
+
+### 4.2 Update Event
+* **Endpoint:** `PATCH /api/v1/groups/:groupId/events/:eventId`
+* **Payload:** `{ "title": "...", "description": "...", "eventMode": "hybrid", "locationText": "...", "startsAt": "...", "endsAt": "...", "timezone": "Asia/Kolkata", "meetingProvider": "zoom", "meetingJoinUrl": "...", "coverImageUrl": "...", "visibility": "all_members", "status": "scheduled" }`
+* **Response (`200 OK`):** `{ "success": true, "data": { ...GroupEventItem } }`
+
+### 4.3 List Event Attendees
+* **Endpoint:** `GET /api/v1/groups/:groupId/events/:eventId/attendees?status=going`
+* **Payload:** None
+* **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "counts": { "going": 14, "interested": 6, "notGoing": 2 },
+    "attendees": [{ "userId": "usr_1", "fullName": "Priya Nair", "role": "member", "rsvpStatus": "going", "respondedAt": "2026-12-17T07:12:00.000Z" }]
+  }
+}
+```
+
+### 4.4 Sync Server Push Reminder for Event
+* **Endpoint:** `PUT /api/v1/groups/:groupId/events/:eventId/reminder`
+* **Payload:** `{ "enabled": true, "minutesBefore": 60 }`
+* **Response (`200 OK`):** `{ "success": true, "data": { "eventId": "evt_01J...", "enabled": true, "minutesBefore": 60 } }`
+
+### 4.5 Pin Items CRUD & Reorder
+* **List:** `GET /api/v1/groups/:groupId/pins` · Payload: None -> `{ "success": true, "data": { "items": [ GroupPinnedItem ] } }`
+* **Pin:** `POST /api/v1/groups/:groupId/pins`
+  - Payload: `{ "itemType": "post", "targetId": "post_01J...", "title": "Community Guidelines", "summary": "...", "url": null }`
+  - Response (`201 Created`): `{ "success": true, "data": { ...GroupPinnedItem } }`
+* **Unpin:** `DELETE /api/v1/groups/:groupId/pins/:pinId` · Payload: None -> `{ "success": true, "message": "Item unpinned from group." }`
+* **Reorder:** `PATCH /api/v1/groups/:groupId/pins/reorder`
+  - Payload: `{ "pinIds": ["pin_2", "pin_1", "pin_3"] }` -> `{ "success": true, "data": { "items": [ GroupPinnedItem ] } }`
+
+### 4.6 Scheduled Posts Management
+* **List:** `GET /api/v1/groups/:groupId/posts/scheduled?status=&page=1&limit=30` -> `{ "success": true, "data": { "items": [ GroupPostItem ], "meta": { "page": 1, "limit": 30, "totalItems": 1, "totalPages": 1 } } }`
+* **Reschedule:** `PATCH /api/v1/groups/:groupId/posts/:postId/schedule`
+  - Payload: `{ "scheduledAt": "2026-12-19T04:00:00.000Z", "title": "...", "body": "..." }` -> `{ "success": true, "data": { ...GroupPostItem } }`
+* **Cancel:** `POST /api/v1/groups/:groupId/posts/:postId/cancel-schedule`
+  - Payload: `{}` -> `{ "success": true, "data": { ...GroupPostItem, "status": "cancelled" } }`
+
+### 4.7 Group Reminders & Preferences
+* **List:** `GET /api/v1/groups/:groupId/reminders` -> `{ "success": true, "data": { "items": [ GroupReminderItem ] } }`
+* **Create:** `POST /api/v1/groups/:groupId/reminders`
+  - Payload: `{ "targetType": "event", "targetId": "evt_01J...", "title": "Townhall in 1h", "message": "...", "remindAt": "2026-12-22T11:30:00.000Z", "minutesBefore": 60, "audience": "all_members" }`
+  - Response (`201 Created`): `{ "success": true, "data": { ...GroupReminderItem } }`
+* **Update / Delete:** `PATCH` / `DELETE /api/v1/groups/:groupId/reminders/:reminderId` -> `{ "success": true, "data": { ...GroupReminderItem } }`
+* **Preferences:** `GET` / `PUT /api/v1/groups/:groupId/reminders/preferences`
+  - Payload (`PUT`): `{ "eventRemindersEnabled": true, "scheduledActivityRemindersEnabled": true, "defaultMinutesBefore": 30, "preventDuplicateReminders": true }`
+  - Response (`200 OK`): `{ "success": true, "data": { ...GroupReminderPreferences } }`
+
+---
+
+## 5. YouTube Channel Subscriptions & Notification Preferences
+
+* **List:** `GET /api/v1/youtube/subscriptions` -> `{ "success": true, "data": { "items": [{ "id": "ytsub_01", "channelId": "UC...", "channelTitle": "MeraSaathi Official", "channelHandle": "@merasaathi", "thumbnailUrl": "https://...", "notificationsEnabled": true, "subscribedAt": "..." }] } }`
+* **Subscribe:** `POST /api/v1/youtube/subscriptions`
+  - Payload: `{ "channelId": "UC...", "channelTitle": "MeraSaathi Official", "channelHandle": "@merasaathi", "thumbnailUrl": "https://...", "notificationsEnabled": true }`
+  - Response (`201 Created`): `{ "success": true, "data": { ...subscriptionItem } }`
+* **Unsubscribe:** `DELETE /api/v1/youtube/subscriptions/:channelId` -> `{ "success": true, "data": { "channelId": "UC...", "isSubscribed": false } }`
+* **Toggle Channel Alerts:** `PATCH /api/v1/youtube/subscriptions/:channelId/preferences`
+  - Payload: `{ "notificationsEnabled": false }` -> `{ "success": true, "data": { ...subscriptionItem, "notificationsEnabled": false } }`
+
+---
+
+## 6. Connect Live — Group Live Streams & Audio/Video Calls
+
+*(Required if using REST persistence/LiveKit tokens instead of pure Socket.IO WebRTC fallback.)*
+
+* **Start Live Stream:** `POST /api/v1/groups/:groupId/live-sessions`
+  - Payload: `{ "title": "Sunday Service Live", "description": "...", "allowMemberAudioRequests": false }`
+  - Response (`201`): `{ "success": true, "data": { "session": { ... }, "rtc": { "provider": "webrtc" | "livekit", "serverUrl": "...", "roomName": "...", "token": "..." } } }`
+* **List Live & Calls:** `GET /api/v1/groups/:groupId/live-sessions?status=live&page=1&limit=20`
+  - Response (`200`): `{ "success": true, "data": { "items": [], "activeGroupCalls": [], "pagination": { "page": 1, "limit": 20, "total": 0, "totalPages": 1 } } }`
+* **Join / Leave / End Live:** `POST /api/v1/groups/:groupId/live-sessions/:sessionId/{join|leave|end}` (Payload `{}`) -> `{ "success": true, "data": { ... } }`
+* **Initiate Call:** `POST /api/v1/groups/:groupId/calls`
+  - Payload: `{ "callScope": "direct" | "group", "mediaType": "audio" | "video", "targetUserIds": ["usr_2"], "title": "..." }`
+  - Response (`201`): `{ "success": true, "data": { "call": { ... }, "rtc": { ... } } }`
+* **Get Call Status:** `GET /api/v1/groups/:groupId/calls/:callId` -> `{ "success": true, "data": { ...call } }`
+* **Accept / Reject Call:** `POST /api/v1/groups/:groupId/calls/:callId/respond`
+  - Payload: `{ "action": "accept" | "reject" }` -> `{ "success": true, "data": { "callStatus": "active" | "rejected", "rtc": { ... } } }`
+* **Join / Leave / End / Invite Call:**
+  - `POST /api/v1/groups/:groupId/calls/:callId/{join|leave|end}` (Payload `{}`) -> `{ "success": true, "data": { ... } }`
+  - `POST /api/v1/groups/:groupId/calls/:callId/invite` — Payload: `{ "userIds": ["usr_4"] }` -> `{ "success": true, "data": { "invitedUserIds": ["usr_4"] } }`
+* **Participants / Moderate / Refresh Token:**
+  - `GET /api/v1/groups/:groupId/connect-live/sessions/:sessionId/participants?sessionType=live` -> `{ "success": true, "data": { "sessionId": "...", "items": [] } }`
+  - `POST /api/v1/groups/:groupId/connect-live/sessions/:sessionId/participants/:targetUserId/moderate` — Payload: `{ "sessionType": "call", "action": "mute" | "disable_camera" | "remove" }` -> `{ "success": true, "data": { "targetUserId": "...", "action": "mute" } }`
+  - `POST /api/v1/groups/:groupId/connect-live/sessions/:sessionId/token` — Payload: `{ "sessionType": "live" }` -> `{ "success": true, "data": { "provider": "...", "serverUrl": "...", "roomName": "...", "token": "..." } }`
