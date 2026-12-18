@@ -1,11 +1,212 @@
-OTP - Customer
+## 1. Smart Notes & Video Bookmarks
+Full spec & SQL DDL (`user_video_notes`, `user_video_bookmarks`): [SMART_NOTES_AND_BOOKMARKS_API_REQUIREMENTS.md](file:///d:/project1/ContentStream/docs/SMART_NOTES_AND_BOOKMARKS_API_REQUIREMENTS.md)  
+*(All queries/mutations must filter by `user_id = req.user.id` for private user isolation.)*
 
-TEMP-0066
+### 1.1 List Private Notes
+- **Endpoint:** `GET /api/v1/video-notes` *(optional query `?videoId=<videoId>`)*
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": "note_uuid",
+        "userId": "usr_uuid",
+        "videoId": "vid_uuid",
+        "timestampSeconds": 135,
+        "content": "Key definition explained here.",
+        "videoTitle": "Introduction to Soil Science",
+        "thumbnailUrl": "https://img.youtube.com/vi/abc123def45/hqdefault.jpg",
+        "youtubeVideoId": "abc123def45",
+        "youtubeUrl": "https://www.youtube.com/watch?v=abc123def45",
+        "createdAt": "2026-12-18T07:30:00.000Z",
+        "updatedAt": "2026-12-18T07:30:00.000Z"
+      }
+    ]
+  }
+}
+```
 
-email
-Customer_Name
-otpCode
-otpDuration
-Contact_Number
-Support_URL
-Current_Year
+### 1.2 Create Private Note
+- **Endpoint:** `POST /api/v1/video-notes`
+- **Request Payload:**
+```json
+{
+  "videoId": "vid_uuid",
+  "timestampSeconds": 135,
+  "content": "Key definition explained here.",
+  "videoTitle": "Introduction to Soil Science",
+  "thumbnailUrl": "https://img.youtube.com/vi/abc123def45/hqdefault.jpg",
+  "youtubeVideoId": "abc123def45",
+  "youtubeUrl": "https://www.youtube.com/watch?v=abc123def45"
+}
+```
+- **Response (`201 Created`):** `{ "success": true, "data": { ...note } }`
+
+### 1.3 Update Private Note
+- **Endpoint:** `PATCH /api/v1/video-notes/:noteId`
+- **Request Payload:**
+```json
+{
+  "content": "Updated note text",
+  "timestampSeconds": 140
+}
+```
+- **Response (`200 OK`):** `{ "success": true, "data": { ...note } }`
+
+### 1.4 Delete Private Note
+- **Endpoint:** `DELETE /api/v1/video-notes/:noteId`
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Note deleted."
+}
+```
+
+### 1.5 List Private Bookmarks
+- **Endpoint:** `GET /api/v1/video-bookmarks` *(optional query `?videoId=<videoId>`)*
+- **Response (`200 OK`):** `{ "success": true, "data": { "items": [ ...bookmarks ] } }`
+
+### 1.6 Create Bookmark
+- **Endpoint:** `POST /api/v1/video-bookmarks`
+- **Request Payload:**
+```json
+{
+  "videoId": "vid_uuid",
+  "timestampSeconds": 245,
+  "title": "Drip Irrigation Layout Example",
+  "description": "Compare spacing chart for vegetables.",
+  "videoTitle": "Introduction to Soil Science",
+  "thumbnailUrl": "https://img.youtube.com/vi/abc123def45/hqdefault.jpg",
+  "youtubeVideoId": "abc123def45",
+  "youtubeUrl": "https://www.youtube.com/watch?v=abc123def45"
+}
+```
+- **Response (`201 Created`):**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "bm_uuid",
+    "userId": "usr_uuid",
+    "videoId": "vid_uuid",
+    "timestampSeconds": 245,
+    "title": "Drip Irrigation Layout Example",
+    "description": "Compare spacing chart for vegetables.",
+    "videoTitle": "Introduction to Soil Science",
+    "thumbnailUrl": "https://img.youtube.com/vi/abc123def45/hqdefault.jpg",
+    "youtubeVideoId": "abc123def45",
+    "youtubeUrl": "https://www.youtube.com/watch?v=abc123def45",
+    "createdAt": "2026-12-18T07:35:00.000Z",
+    "updatedAt": "2026-12-18T07:35:00.000Z"
+  }
+}
+```
+
+### 1.7 Update Bookmark
+- **Endpoint:** `PATCH /api/v1/video-bookmarks/:bookmarkId`
+- **Request Payload:**
+```json
+{
+  "title": "Updated label",
+  "description": "Optional note",
+  "timestampSeconds": 250
+}
+```
+- **Response (`200 OK`):** `{ "success": true, "data": { ...bookmark } }`
+
+### 1.8 Delete Bookmark
+- **Endpoint:** `DELETE /api/v1/video-bookmarks/:bookmarkId`
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Bookmark deleted."
+}
+```
+
+---
+
+## 2. Group Post MP4 Video Upload
+Ref: [CONTENT_PAGES_AND_DOCUMENTS_API_SPEC.md](file:///d:/project1/ContentStream/docs/CONTENT_PAGES_AND_DOCUMENTS_API_SPEC.md#L60-L78), [GROUP_POSTS_EVENTS_PINS_API_REQUIREMENTS.md](file:///d:/project1/ContentStream/docs/GROUP_POSTS_EVENTS_PINS_API_REQUIREMENTS.md#L29)
+
+- **Endpoint:** `POST /api/v1/media/upload`
+- **Content-Type:** `multipart/form-data`
+- **Request Payload:** `file` binary (must allow `video/mp4` and `.mp4` / common video MIME types in addition to images & documents, with an increased video upload size limit)
+- **Response (`201 Created`):**
+```json
+{
+  "success": true,
+  "message": "Media uploaded successfully.",
+  "data": {
+    "id": "media_uuid",
+    "url": "https://devapi.merasaath.com/api/v1/media/media_uuid/file",
+    "fileName": "clip.mp4",
+    "mimeType": "video/mp4",
+    "fileSize": 8421500
+  }
+}
+```
+
+---
+
+## 3. Group Album Download Restriction
+Ref: [GROUP_ALBUM_DOWNLOAD_RESTRICTION_API.md](file:///d:/project1/ContentStream/docs/GROUP_ALBUM_DOWNLOAD_RESTRICTION_API.md)
+
+- **Endpoint:** `PATCH /api/v1/groups/:groupId/settings` *(Group Owner or Group Admin with `manage_group_settings` / `edit_group_info`)*
+- **Request Payload:**
+```json
+{
+  "allowAlbumDownloads": false,
+  "preventAlbumDownloads": true
+}
+```
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "allowMemberPosts": true,
+    "allowMemberComments": true,
+    "requirePostApproval": false,
+    "requireContentApproval": true,
+    "allowAdminContentApproval": false,
+    "allowAlbumDownloads": false,
+    "postPublishPolicy": "all_members",
+    "commentPolicy": "all_members",
+    "joinPolicy": "INVITE_ONLY"
+  }
+}
+```
+*(Also return `allowAlbumDownloads` on `GET /api/v1/groups/:groupId` and `GET /api/v1/groups/:groupId/settings`, and reject explicit download requests when disabled with `403 Forbidden`.)*
+
+---
+
+## 4. Group Officials Management
+Ref: [GROUP_OFFICIALS_API_REQUIREMENTS.md](file:///d:/project1/ContentStream/docs/GROUP_OFFICIALS_API_REQUIREMENTS.md)
+
+- **List:** `GET /api/v1/groups/:groupId/officials` → `200 OK`: `{ "success": true, "data": [ { "id", "groupId", "name", "designation", "phone", "email", "bio", "tenureStart", "tenureEnd", "isActive", "displayOrder" } ] }`
+- **Create:** `POST /api/v1/groups/:groupId/officials`
+  - Payload: `{ "name": "Rajesh Menon", "designation": "Secretary", "phone": "+1 (555) 234-5678", "email": "secretary@group.org", "bio": "Room 204", "tenureStart": "2026-04-01", "tenureEnd": "2027-03-31" }`
+  - Response (`201 Created`): `{ "success": true, "data": { ...official } }`
+- **Update:** `PATCH /api/v1/groups/:groupId/officials/:officialId`
+  - Payload: `{ "name", "designation", "phone", "email", "bio", "tenureStart", "tenureEnd" }` (`null` allowed for cleared optional fields)
+  - Response (`200 OK`): `{ "success": true, "data": { ...official } }`
+- **Delete:** `DELETE /api/v1/groups/:groupId/officials/:officialId` → `200 OK`: `{ "success": true, "message": "Official removed" }`
+
+---
+
+## 5. Dynamic Group Types & Form Templates (Super Admin)
+Ref: [GROUP_TYPES_DYNAMIC_FORMS_API_REQUIREMENTS.md](file:///d:/project1/ContentStream/docs/GROUP_TYPES_DYNAMIC_FORMS_API_REQUIREMENTS.md)
+
+- **List Active Schemas (Users):** `GET /api/v1/group-types` *(or readable `/api/v1/groups/types`)*
+  - Response (`200 OK`): `{ "success": true, "data": [ { "groupTypeId": 3, "code": "CHURCH", "name": "Church", "allowsUserCreation": true, "isActive": true, "sortOrder": 3, "attributeSchema": [ { "key": "churchName", "label": "Church Name", "type": "text", "required": true, "maxLength": 120 } ] } ] }`
+- **Create Group Type (Super Admin):** `POST /api/v1/group-types` *(or `/api/v1/admin/group-types`)*
+  - Payload: `{ "code": "PTA_BOARD", "name": "PTA Board", "description": "...", "allowsUserCreation": true, "requiresPlatformScope": false, "isActive": true, "sortOrder": 6, "attributeSchema": [...] }`
+  - Response (`201 Created`): `{ "success": true, "data": { ...groupType } }`
+- **Update Group Type (Super Admin):** `PATCH /api/v1/group-types/:groupTypeId` → Payload: partial fields → `200 OK` `{ "success": true, "data": { ...groupType } }`
+- **Deactivate Group Type (Super Admin):** `DELETE /api/v1/group-types/:groupTypeId` → `200 OK` `{ "success": true, "data": { "groupTypeId": 6, "isActive": false } }`
+
+*(Other Group Posts, Reactions, Events, Pins, Moderation, Scheduling, Connect Live, and YouTube Notification endpoints remain unchanged in [GROUP_POSTS_EVENTS_PINS_API_REQUIREMENTS.md](file:///d:/project1/ContentStream/docs/GROUP_POSTS_EVENTS_PINS_API_REQUIREMENTS.md), [CONNECT_LIVE_API_REQUIREMENTS.md](file:///d:/project1/ContentStream/docs/CONNECT_LIVE_API_REQUIREMENTS.md), and [YOUTUBE_NEW_VIDEO_NOTIFICATIONS_API_REQUIREMENTS.md](file:///d:/project1/ContentStream/docs/YOUTUBE_NEW_VIDEO_NOTIFICATIONS_API_REQUIREMENTS.md).)*
