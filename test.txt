@@ -1,13 +1,104 @@
-Category Master
-Sub Category Master
-Category Sub Category Master - this table will have category id and sub category id and also  there will be a primary called CateSubCategoryID.
-One sub category can be associated to multiple category 
-Topic Master 
-Content Topic Info - this table will have Content id and Topic Id
+Missing Backend Endpoints Needed (With Payload & Response)
 
+All endpoints require Authorization: Bearer <jwt>.
 
+2.1 Upload / Create Group or Public Image Content
+Method & Endpoint: POST /api/v1/images (primary route expected by contentsApi.createMediaContent)
+Content-Type: multipart/form-data
+Request Fields:
+file: binary image (image/jpeg, image/png, image/webp, image/gif, image/heic)
+contentType: "IMAGE"
+title: string (required, e.g. "Community Picnic Photo")
+description: string (optional)
+categoryId: string (required UUID)
+subCategoryId: string (optional)
+language: string (optional, e.g. "en")
+isPublic: "true" or "false"
+visibility: "public" or "group"
+groupId: string (group UUID when sharing to a group)
+allowedGroupIds: JSON array string (e.g. '["grp_uuid"]')
+groupIds: JSON array string (e.g. '["grp_uuid"]')
+altText: string (optional)
+caption: string (optional)
+Expected Response (201 Created):
+json
+{
+  "success": true,
+  "message": "Image uploaded successfully.",
+  "data": {
+    "id": "img_content_uuid",
+    "contentType": "IMAGE",
+    "legacyType": "image",
+    "title": "Community Picnic Photo",
+    "description": "Group lunch highlights",
+    "categoryId": "cat_uuid",
+    "categoryName": "Events",
+    "subCategoryId": null,
+    "language": "en",
+    "contributorId": "usr_uuid",
+    "contributorName": "Priya",
+    "isPublic": false,
+    "visibility": "group",
+    "groupId": "grp_uuid",
+    "allowedGroupIds": ["grp_uuid"],
+    "groupIds": ["grp_uuid"],
+    "status": "pending",
+    "approvalScope": "user_group",
+    "views": 0,
+    "image": {
+      "originalFileName": "picnic.jpg",
+      "imageUrl": "https://devapi.merasaath.com/api/v1/images/img_content_uuid/file",
+      "mimeType": "image/jpeg",
+      "fileSize": 842150,
+      "altText": "Picnic lunch",
+      "caption": "Sunday afternoon at the park"
+    },
+    "createdAt": "2026-12-19T09:40:00.000Z"
+  }
+}
+2.2 Serve Uploaded Image Binary
+Method & Endpoint: GET /api/v1/images/:imageId/file
+Auth & Restriction: requireAuth (approved group member if group-only). Return binary image stream with Content-Type matching mimeType. When the group's allowAlbumDownloads === false, enforce Content-Disposition: inline and return 403 Forbidden if ?download=true.
+2.3 Upload Binary / Attachment Content (matching BINARY option on the same screen)
+Method & Endpoint: POST /api/v1/binaries
+Content-Type: multipart/form-data (same metadata fields as POST /api/v1/images with contentType: "BINARY" and binary file)
+Expected Response (201 Created): Same UnifiedContentItem envelope with "contentType": "BINARY" and "binary": { "originalFileName", "fileExtension", "mimeType", "fileSize" }.
+2.4 Group Content Submission Fallback (If reusing /groups/:groupId/content)
+Method & Endpoint: POST /api/v1/groups/:groupId/content
+Request Payload (application/json after /media/upload, or multipart/form-data):
+json
+{
+  "contentType": "IMAGE",
+  "type": "image",
+  "title": "Community Picnic Photo",
+  "description": "Group lunch highlights",
+  "categoryId": "cat_uuid",
+  "language": "en",
+  "isPublic": false,
+  "visibility": "group",
+  "mediaId": "media_uuid",
+  "imageUrl": "https://devapi.merasaath.com/api/v1/media/media_uuid/file",
+  "fileUrl": "https://devapi.merasaath.com/api/v1/media/media_uuid/file",
+  "fileName": "picnic.jpg",
+  "mimeType": "image/jpeg",
+  "fileSize": 842150,
+  "altText": "Picnic lunch",
+  "caption": "Sunday afternoon at the park"
+}
+Expected Response (201 Created):
+json
+{
+  "success": true,
+  "data": {
+    "id": "img_content_uuid",
+    "type": "image",
+    "contentType": "IMAGE",
+    "title": "Community Picnic Photo",
+    "imageUrl": "https://devapi.merasaath.com/api/v1/media/media_uuid/file",
+    "thumbnailUrl": "https://devapi.merasaath.com/api/v1/media/media_uuid/file",
+    "status": "pending",
+    "groupApprovalStatus": "pending"
+  }
+}
 
-Content Tag Table - This table will have content id and tag name (tag will not a tag id, because it will be always a free text but short words less than 20 varchar.
-
-
-Content Category Sub Category Table - this table will have Content id, CateSubCategoryID (fk) to Category Sub Category Master
+(Als
