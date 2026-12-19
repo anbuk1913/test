@@ -1,104 +1,162 @@
-Missing Backend Endpoints Needed (With Payload & Response)
+# Shear Heaven Pet Spa – UI Fixes, Dynamic Pricing & Groomer Portal Improvements
 
-All endpoints require Authorization: Bearer <jwt>.
+Please review the attached screen recording and screenshot, identify the existing issues, and implement all the following changes. Do not just suggest UI changes; actually fix and implement the functionality.
 
-2.1 Upload / Create Group or Public Image Content
-Method & Endpoint: POST /api/v1/images (primary route expected by contentsApi.createMediaContent)
-Content-Type: multipart/form-data
-Request Fields:
-file: binary image (image/jpeg, image/png, image/webp, image/gif, image/heic)
-contentType: "IMAGE"
-title: string (required, e.g. "Community Picnic Photo")
-description: string (optional)
-categoryId: string (required UUID)
-subCategoryId: string (optional)
-language: string (optional, e.g. "en")
-isPublic: "true" or "false"
-visibility: "public" or "group"
-groupId: string (group UUID when sharing to a group)
-allowedGroupIds: JSON array string (e.g. '["grp_uuid"]')
-groupIds: JSON array string (e.g. '["grp_uuid"]')
-altText: string (optional)
-caption: string (optional)
-Expected Response (201 Created):
-json
-{
-  "success": true,
-  "message": "Image uploaded successfully.",
-  "data": {
-    "id": "img_content_uuid",
-    "contentType": "IMAGE",
-    "legacyType": "image",
-    "title": "Community Picnic Photo",
-    "description": "Group lunch highlights",
-    "categoryId": "cat_uuid",
-    "categoryName": "Events",
-    "subCategoryId": null,
-    "language": "en",
-    "contributorId": "usr_uuid",
-    "contributorName": "Priya",
-    "isPublic": false,
-    "visibility": "group",
-    "groupId": "grp_uuid",
-    "allowedGroupIds": ["grp_uuid"],
-    "groupIds": ["grp_uuid"],
-    "status": "pending",
-    "approvalScope": "user_group",
-    "views": 0,
-    "image": {
-      "originalFileName": "picnic.jpg",
-      "imageUrl": "https://devapi.merasaath.com/api/v1/images/img_content_uuid/file",
-      "mimeType": "image/jpeg",
-      "fileSize": 842150,
-      "altText": "Picnic lunch",
-      "caption": "Sunday afternoon at the park"
-    },
-    "createdAt": "2026-12-19T09:40:00.000Z"
-  }
-}
-2.2 Serve Uploaded Image Binary
-Method & Endpoint: GET /api/v1/images/:imageId/file
-Auth & Restriction: requireAuth (approved group member if group-only). Return binary image stream with Content-Type matching mimeType. When the group's allowAlbumDownloads === false, enforce Content-Disposition: inline and return 403 Forbidden if ?download=true.
-2.3 Upload Binary / Attachment Content (matching BINARY option on the same screen)
-Method & Endpoint: POST /api/v1/binaries
-Content-Type: multipart/form-data (same metadata fields as POST /api/v1/images with contentType: "BINARY" and binary file)
-Expected Response (201 Created): Same UnifiedContentItem envelope with "contentType": "BINARY" and "binary": { "originalFileName", "fileExtension", "mimeType", "fileSize" }.
-2.4 Group Content Submission Fallback (If reusing /groups/:groupId/content)
-Method & Endpoint: POST /api/v1/groups/:groupId/content
-Request Payload (application/json after /media/upload, or multipart/form-data):
-json
-{
-  "contentType": "IMAGE",
-  "type": "image",
-  "title": "Community Picnic Photo",
-  "description": "Group lunch highlights",
-  "categoryId": "cat_uuid",
-  "language": "en",
-  "isPublic": false,
-  "visibility": "group",
-  "mediaId": "media_uuid",
-  "imageUrl": "https://devapi.merasaath.com/api/v1/media/media_uuid/file",
-  "fileUrl": "https://devapi.merasaath.com/api/v1/media/media_uuid/file",
-  "fileName": "picnic.jpg",
-  "mimeType": "image/jpeg",
-  "fileSize": 842150,
-  "altText": "Picnic lunch",
-  "caption": "Sunday afternoon at the park"
-}
-Expected Response (201 Created):
-json
-{
-  "success": true,
-  "data": {
-    "id": "img_content_uuid",
-    "type": "image",
-    "contentType": "IMAGE",
-    "title": "Community Picnic Photo",
-    "imageUrl": "https://devapi.merasaath.com/api/v1/media/media_uuid/file",
-    "thumbnailUrl": "https://devapi.merasaath.com/api/v1/media/media_uuid/file",
-    "status": "pending",
-    "groupApprovalStatus": "pending"
-  }
-}
+## 1. Booking Page – Edit Panel, Scrolling & Navigation
 
-(Als
+Review the Customer Booking page and the Edit Pet side panel shown in the screen recording.
+
+- Fix the scrolling issue when the Edit panel is open.
+- Ensure the Edit panel has its own proper vertical scrolling.
+- Prevent unwanted background page scrolling while the Edit panel is active.
+- Ensure all fields inside the Edit panel are accessible.
+- When the user closes the Edit panel using the close (X) icon, it should return to the previous booking page state.
+- Currently, after closing the Edit panel and refreshing the page, the application opens the same Edit page/panel again. Fix this behaviour.
+- Refreshing the page should not automatically reopen a previously closed Edit panel.
+- Add a proper Back button to navigate to the previous page.
+- Provide a clear navigation option to return to the Homepage.
+- Ensure browser Back and Forward navigation work correctly.
+
+## 2. Pricing Packages – Replace Static Data with Dynamic Data
+
+On the Customer Portal, the section currently displays:
+
+**PRICING PACKAGES – OUR GROOMING PACKAGES**
+
+The cards currently show hardcoded/static information such as:
+
+- Extra Small Breed
+- Small Breed
+- Medium Breed
+- Bathing prices
+- Grooming prices
+
+Replace these static cards with dynamically configured data from the respective Client Admin / Store Admin.
+
+Requirements:
+
+- Display only the packages created and activated by the respective store.
+- Display the actual package name.
+- Display the associated service names.
+- Display configured add-ons and their prices where applicable.
+- Display the correct package price and other configured pricing details.
+- Ensure the displayed information matches the selected store's configuration.
+- Do not show hardcoded package names, descriptions, prices, or weight ranges.
+- If no active packages are configured, display a proper empty state instead of static sample cards.
+- When a package is updated or deactivated in Admin, reflect the changes correctly on the Customer Portal.
+
+**Important:** One store's packages must not appear under another store.
+
+## 3. Book Now – Direct Booking Navigation
+
+When a customer clicks the **Book Now** button on a package card:
+
+- Navigate directly to the booking page.
+- Automatically select the package that the customer clicked.
+- Populate the relevant package, associated service, and pricing information.
+- Prepopulate available customer and pet details when the customer is already logged in and those details are available.
+- Carry forward all applicable selections to the booking form.
+- Keep the Terms & Conditions checkbox unchecked by default.
+- The customer must explicitly accept the Terms & Conditions before submitting the booking.
+- Do not force the customer to select the same package or service again.
+- Ensure the booking summary and final price are correct.
+
+Test this flow for multiple packages and different stores.
+
+## 4. Groomer Portal – Booking Log, Appointment Log & Milestone Log
+
+Currently, service names are displayed as internal identifiers such as:
+
+`svc-6-main`
+
+This is incorrect for the user-facing interface.
+
+Fix this in the following sections:
+
+- Booking Log
+- Appointment Log
+- Milestone Log
+
+Expected behaviour:
+
+- Display the actual configured service name instead of internal IDs.
+- Example: If the internal identifier is `svc-6-main` and the configured service name is `Full Grooming`, display `Full Grooming`.
+- Apply the same correction wherever internal service or package identifiers are displayed to users.
+- Do not expose database IDs, internal keys, or backend identifiers in the UI.
+
+Ensure the correct service name is displayed consistently across appointment details, booking history, and milestone records.
+
+## 5. Groomer Portal – Edit Pet Information
+
+Inside the Groomer Portal, open an appointment and navigate to its details.
+
+Under the Pet Information section:
+
+- Provide an Edit / Update option for groomers.
+- Allow authorized groomers to update the available pet information fields.
+- Allow editing existing pet details such as comments, medical info, grooming, personality visit, Photos,&#x20;
+- Validate all fields before saving.
+- Display proper validation and success/error messages.
+- Save the updated information correctly.
+- After saving, refresh the appointment details and verify the updated pet information is displayed.
+- Ensure the updated information is reflected consistently wherever the pet details are displayed.
+- Restrict editing to authorized roles.
+
+Do not create duplicate pet records when updating existing pet information.
+
+## 6. Complete Functional Testing
+
+After implementation, verify all changes with actual end-to-end scenarios.
+
+1. Open the Customer Booking page and test scrolling.
+2. Open and close the Edit Pet panel.
+3. Refresh the page and confirm the closed panel does not reopen.
+4. Test Back, Homepage, browser Back, and Forward navigation.
+5. Create different packages and services from Client Admin.
+6. Verify dynamically configured packages on the Customer Portal.
+7. Click Book Now and verify automatic package selection.
+8. Verify Terms & Conditions remains unchecked until customer consent.
+9. Complete a booking and verify the correct package and service details.
+10. Open the booking in Groomer Portal.
+11. Verify Booking Log, Appointment Log, and Milestone Log show actual service names instead of internal IDs.
+12. Edit pet information from the Groomer Portal and verify that the changes are saved correctly.
+
+### Final Expectations
+
+- Remove hardcoded pricing/package information.
+- Maintain proper client and store data isolation.
+- Ensure all navigation and buttons work correctly.
+- Do not break existing booking functionality.
+- Maintain consistent UI across Customer and Groomer portals.
+- Test positive, negative, and boundary scenarios.
+- Retest all fixes and provide screenshots or video evidence.
+
+Do not mark any issue as fixed without verifying the actual behaviour.
+
+Groomer Portal – Forecast & Reports page.
+
+The report table currently requires horizontal scrolling because the columns and content are not fitting properly within the available screen width.
+
+Required Changes:
+
+Remove the unnecessary horizontal scrollbar.
+
+Adjust the table layout so all columns and data are displayed neatly within the available screen width.
+
+Optimize column widths, spacing, padding, and text alignment.
+
+Prevent text from overlapping or getting cut off.
+
+Use proper text wrapping wherever necessary.
+
+Maintain readable font sizes and consistent row heights.
+
+Ensure the table looks clean, professional, and well-organized.
+
+For smaller screens, use a suitable responsive layout instead of forcing horizontal scrolling.
+
+Do not hide or remove any existing columns or data.
+
+Important: Maintain the existing functionality and data. Focus only on improving the UI and responsive layout.
+
+The final result should display the report data clearly without requiring users to scroll horizontally.
